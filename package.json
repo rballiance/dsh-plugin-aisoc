@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-aisoc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AiSOC as a dsh (Cordis) plugin — embedded mini-SOC: ingest, detect, correlate, AI triage, ledger, governed response.",
   "type": "module",
   "license": "Apache-2.0",
@@ -14,8 +14,13 @@
     "./package.json": "./package.json"
   },
   "dsh": {
-    "client": { "platform": "web", "immediately": true },
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "client": {
+      "platform": "web",
+      "immediately": true
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.js\""
@@ -43,7 +48,9 @@
     "@deepseek-ai/cordis": "*"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/cordis": { "optional": true }
+    "@deepseek-ai/cordis": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,8 @@
 node_modules/
 coverage/
-data/
 *.log
 .env
 .DS_Store
+# 运行时数据（台账/审计/IOC 库）忽略——但 data/ 顶层是代码资产（starter-rules/playbooks/demo-fixtures），必须入库
+data/
+!data/*.js

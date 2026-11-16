@@ -1,0 +1,52 @@
+{
+  "name": "dsh-plugin-aisoc",
+  "version": "0.1.0",
+  "description": "AiSOC as a dsh (Cordis) plugin — embedded mini-SOC: ingest, detect, correlate, AI triage, ledger, governed response.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": { "platform": "web", "immediately": true },
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.js\""
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "rules",
+    "playbooks",
+    "hunts",
+    "data",
+    "cordis.patch.yml"
+  ],
+  "keywords": [
+    "aisoc",
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "soc",
+    "security"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rballiance/dsh-plugin-aisoc.git"
+  }
+}

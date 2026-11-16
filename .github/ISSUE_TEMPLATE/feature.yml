@@ -1,0 +1,66 @@
+name: 功能需求
+description: 新增工具、配置项或集成能力
+title: "[FEAT-xxx] "
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先在 `docs/development-plan.md` 里确认该功能是否已在清单中。已列出的直接用对应编号作标题前缀；未列出的请先在 issue 中说明，不要直接开分支。
+  - type: input
+    id: feature-id
+    attributes:
+      label: 功能编号
+      description: 对应 development-plan 第 3.2 节的功能 ID，如 FEAT-007
+      placeholder: FEAT-xxx
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: 背景与用户价值
+      description: 一句话说明这个功能解决谁的什么问题
+      placeholder: 安全分析师需要……
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 可勾选的验收条目，对应规划中的「验收要点」
+      value: |
+        - [ ] 
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: tech
+    attributes:
+      label: 技术备注
+      description: 涉及的文件、AiSOC 接口、错误码、参数约束
+      placeholder: |
+        文件：lib/tools/alerts.js
+        接口：GET /alerts
+        错误码：AISOC_AUTH_FAILED / AISOC_BAD_REQUEST
+    validations:
+      required: false
+  - type: input
+    id: dependency
+    attributes:
+      label: 依赖与分支名
+      description: 前置功能编号与计划使用的分支名
+      placeholder: 依赖 FEAT-004；分支 feat/FEAT-007-list-alerts
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 优先级
+      options:
+        - P0（MVP 必须）
+        - P1（本版必须）
+        - P2（二期）
+        - P3（观察池）
+    validations:
+      required: true

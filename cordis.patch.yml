@@ -1,0 +1,19 @@
+# AiSOC dsh 插件挂载片段（cordis.patch.yml）
+# 结构已按 DS-Bot 0.3.6 的 cordis.patch.yml 核实：
+# - insert: 向 profile 插入 entry（id + name，name 为包名）；config 缺省时由插件
+#   apply(ctx, config={}) 内的 validateConfig 填充全部默认值。
+# 浏览器半区经 package.json 的 dsh.client manifest + ./client 导出被宿主发现。
+- insert:
+    - id: aisoc
+      name: dsh-plugin-aisoc
+      # 可选：覆盖默认配置（整体替换语义）。全部字段见 lib/schema.js configSchema，
+      # 例如：
+      # config:
+      #   storage:
+      #     driver: sqlite
+      #     path: ./data/aisoc
+      #   triage:
+      #     fallback_endpoint: https://api.example.com
+      #   actions:
+      #     autonomy:
+      #       notify: true

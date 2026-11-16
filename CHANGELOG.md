@@ -1,0 +1,37 @@
+# Changelog
+
+所有显著变更记录于此。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
+
+存储版本 `SCHEMA_VERSION` 独立单调递增（见 `lib/storage/schema.js`），每 bump 配自动迁移路径，不随 SemVer 走。
+
+## [Unreleased]
+
+## [0.2.0] - 2026-11-16
+
+### Added
+
+- **CRUD 补齐（FEAT-123）**：Agent 工具 `aisoc_delete_rule` / `aisoc_delete_ioc` / `aisoc_close_alert` / `aisoc_close_case`；HTTP 写端点 `rule_delete` / `rule_toggle` / `ioc_delete` / `alert_update` / `ticket_update` / `case_update`，写操作需 `Authorization: Bearer <ingest_token>` 或浏览器同源（只读端点不受影响）
+- **页面操作按钮**：告警 ACK/关闭/建工单/**立案**；案件结案/重开/建工单；工单状态流转（open→in_progress→resolved→closed）+ 新建；规则滑块启停（停用必填原因）/详情删除；IOC 行删除 + 卡片头添加。统一 `mutate` 助手：confirm → 同源调用 → 失败弹窗显示后端错误 → 成功自动刷新
+- **案件闭环（此前唯一断链）**：`corr.createCase` 统一立案入口——同告警已有未结案件自动去重、SLA 按 `cases.sla_hours`（默认 24h）；triage `needs_human` 判决自动立案（`cases.auto_create` 默认开，可关）；Agent 工具 `aisoc_create_case`；HTTP `case_create`；新总线事件 `aisoc/case-created`；全部入口审计留痕
+- **三级扩展点（架构文档 §15）**：① 跨插件页面扩展——`aisoc.tab` list 型子 slot，其他 dsh 插件注入 entry 即成新 Tab（组件 props `{t, api}` 复用数据层）；② 服务端扩展——`aisoc.extend.registerEndpoint`（重名拒绝、write 标记纳入写鉴权、注册进审计链）/ `registerTool`（宿主/进程内双模式）/ `bus`
+- **审计链重密封**：`aisoc_reseal_audit_chain` 工具 + HTTP `audit_reseal` + 页面一键修复按钮；走新增 `adminUpdate` 受限通道（白名单仅 `seq/prev_hash/entry_hash` 链接字段，内容字段不可触碰）；操作自身进新链留痕
+- **发布可见性**：`health` 端点新增 `plugin_version` 字段
+- **文档**：`docs/architecture.md` §14 业务流程图（代码核对修正版）+ §15 扩展点契约；`docs/release.md` 标准发布方案
+- Agent 工具 52 个（0.1.0 为 48）
+
+### Fixed
+
+- **审计链同毫秒写入误报断链**（根因修复）：`created_at` 仅毫秒精度，同毫秒多条时按随机 id 排序导致重放顺序与串链顺序不一致 → `prev_hash 不连续` 误报。改为单调 `seq` 排序（`SCHEMA_VERSION` 4→5，老库启动自动轻迁移），同毫秒高频写 60 条实测链连续
+- **低版本库自动轻迁移**：sqlite `ALTER TABLE ADD COLUMN` 幂等补列 + meta 版本更新，不再要求手工迁移；高版本库仍拒绝降级打开（防损坏）
+
+### Breaking
+
+- 无（工具名/端点名/总线事件/配置项全部向后兼容）
+
+## [0.1.0] - 2026-11-14
+
+### Added
+
+- 初始发布：11 个 Cordis Service（ingest/detect/corr/triage/escalate/intel/hunt/playbook/ueba/infra/reports + ledger/audit/console/evidence/connectors），OCSF-lite 摄取、规则检测、关联聚簇、AI 分诊（grounding 反幻觉）、升级阶梯、威胁情报（KEV/CSV/回溯狩猎 opt-in）、剧本响应（审批暂停）、UEBA 基线、ClickHouse 事件湖（只读 SQL 门）、Neo4j 实体图、审计哈希链
+- dsh 前端 13 Tab + HTTP `/api/aisoc` JSON-RPC（只读面）+ 48 个 Agent 工具
+- 存储双驱动（sqlite/json）+ `SCHEMA_VERSION` 迁移契约（v4）

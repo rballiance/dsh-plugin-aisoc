@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 开发规划与功能清单
+    url: https://github.com/rballiance/dsh-plugin-aisoc/blob/main/docs/development-plan.md
+    about: 提交需求前请先查阅功能清单，已列出的功能请使用对应编号。
+  - name: 贡献指南
+    url: https://github.com/rballiance/dsh-plugin-aisoc/blob/main/CONTRIBUTING.md
+    about: 分支命名、提交规范、测试与发布流程。

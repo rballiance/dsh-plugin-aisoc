@@ -1,0 +1,71 @@
+name: 缺陷报告
+description: 工具返回异常、配置不生效、安装失败等问题
+title: "[FIX-xxx] "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿粘贴完整 token、完整 Authorization 头或含真实内网地址的原始报文。建议先运行 `node test/smoke.js`，把四段结果附在下方。
+  - type: input
+    id: version
+    attributes:
+      label: 插件版本
+      description: 如 v0.2.0，可用 tag 或 commit sha
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: DSH 版本、Node 版本、AiSOC 版本或部署方式
+      placeholder: DSH x.y / Node 22 / AiSOC docker
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: 涉及工具
+      options:
+        - aisoc_list_alerts
+        - aisoc_get_alert_detail
+        - aisoc_list_assets
+        - aisoc_get_asset_detail
+        - aisoc_create_ticket
+        - aisoc_update_ticket
+        - aisoc_add_judge_note
+        - aisoc_enrich_ioc
+        - 插件加载 / 配置
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与错误码
+      description: 贴出错误码（如 AISOC_TIMEOUT）与脱敏后的日志片段
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: 计划修复分支
+      placeholder: fix/FIX-012-token-mask-leak
+    validations:
+      required: false

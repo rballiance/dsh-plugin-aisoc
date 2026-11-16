@@ -19,4 +19,11 @@ jobs:
       - name: Install
         run: npm install
       - name: Test (offline, force-exit)
-        run: npm test
+        run: |
+          # Node 20 的 --test 不支持 glob 位置参数（v21+ 才支持）——降级用目录形式
+          NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]")
+          if [ "$NODE_MAJOR" -ge 21 ]; then
+            npm test
+          else
+            node --test --test-force-exit test/
+          fi

@@ -4,5 +4,7 @@ coverage/
 .env
 .DS_Store
 # 运行时数据（台账/审计/IOC 库）忽略——但 data/ 顶层是代码资产（starter-rules/playbooks/demo-fixtures），必须入库
-data/
+# 注意：用 data/* 而非 data/——排除目录本身会阻止 git 遍历，负向白名单将永不生效
+data/*
 !data/*.js
+*.tgz

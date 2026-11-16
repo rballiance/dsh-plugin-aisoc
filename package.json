@@ -23,7 +23,7 @@
     }
   },
   "scripts": {
-    "test": "node --test --test-force-exit \"test/**/*.test.js\""
+    "test": "node --test --test-force-exit \"test/*.test.js\""
   },
   "files": [
     "index.js",

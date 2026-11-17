@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createService } from '../lib/services/db.js'
 import { JsonDriver } from '../lib/storage/json.js'
-import { APPEND_ONLY } from '../lib/storage/schema.js'
+import { APPEND_ONLY, SCHEMA_VERSION } from '../lib/storage/schema.js'
 
 // Windows 下 SQLite WAL 句柄释放有延迟，清理临时目录容忍 EPERM
 function rmSafe(dir) {
@@ -54,7 +54,7 @@ test('跨重启持久化：meta/schema 版本 + 数据保留（json + sqlite 双
       const db2 = await createService({ logger: logger() }, { storage: { driver, path: p } })
       // meta 表（pk=key）：schema_version 持久化可读，二次启动不重跑"新库"路径
       const ver = db2.get('meta', 'schema_version')
-      assert.ok(ver && Number(ver.value) === 5, `${driver}: schema_version 跨重启可读（此前 json 键 undefined 坏数据）`)
+      assert.ok(ver && Number(ver.value) === SCHEMA_VERSION, `${driver}: schema_version 跨重启可读（此前 json 键 undefined 坏数据）`)
       assert.equal(db2.count('audit_log'), 1, `${driver}: 审计数据跨重启保留`)
       assert.equal(db2.verifyAuditChain().ok, true, `${driver}: 跨重启哈希链连续（prev_hash 恢复正确）`)
       db2.close()

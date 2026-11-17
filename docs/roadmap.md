@@ -18,14 +18,14 @@
 | FEAT-023 设置面板 | ❌ 未实现（**高优先**） |
 | FEAT-024 多实例 profile | ❌ 未实现（低优先） |
 | FEAT-025 报表导出 | ✅ 已实现（`export_report` / `export_evidence`） |
-| FEAT-026 ATT&CK 映射 | 🔶 部分——规则侧 mitre 声明 + 覆盖率统计有；告警侧动态战术推断无 |
+| FEAT-026 ATT&CK 映射 | ✅ 已实现（2026-11-17 补齐告警侧：规则声明优先，未声明按行为特征动态推断 + tactic_source 诚实标注；SCHEMA_VERSION 5→6） |
 
 ## 2. 功能缺口（用户可感知）
 
 - [x] **设置面板**（原 FEAT-023，2026-11-17 落地）：运行时配置覆盖层——白名单从 configSchema 单点派生，覆盖存 meta 表（重启持久，装配期 merge），页面热生效；secret 写入生效不回显；变更进审计哈希链；锁定域（storage/console/infra/结构数组）仅展示；Agent 工具 `aisoc_config_get` 同步暴露（52→53）
 - [x] **SMTP 通知通道**（2026-11-17）：`lib/smtp.js` 零依赖最小客户端（明文/STARTTLS/smtps + AUTH PLAIN + 多收件人 + CRLF 注入过滤 + 点透明化）；`notifier.smtp` 配置节（password 为 secret，设置面板自动跟上）；失败显式降级 inbox 留痕；协议级测试（真实 TCP server 断言命令序列）。未覆盖：附件 MIME、8bitMIME 协商（需要时再扩）
 - [ ] **外部依赖熔断**：OpenSearch/Neo4j/连接器拉取加熔断 + 冷却 + 半开探测（对齐原 FEAT-016 语义）
-- [ ] **告警侧 ATT&CK 动态推断**：告警产生时按规则 mitre + 行为特征映射战术（对齐原 FEAT-026）
+- [x] **告警侧 ATT&CK 动态推断**（2026-11-17）：`lib/attack.js` 行为信号表（22 条信号，与 starter-rules 语义镜像——audit.log.clear→defense-evasion/T1070.001、storage.object.download>1GB→exfiltration/T1567 等）；优先级 规则声明 > 行为推断 > unknown，`alert.tactic_source=rule|inferred|unknown` 诚实标注；loadRules 放宽 tactic/technique 可选；下游全链路受益（关联键 {entity}:{tactic}、playbook trigger.tactic、triage LLM 提示、top_tactics）；MITRE 战术清单单点化（console/attack 共享）；页面告警行"推断"角标；SCHEMA_VERSION 6（alerts.tactic_source 轻迁移）
 - [ ] 多实例 profile（原 FEAT-024，低优先）
 - [ ] 冒烟 CLI（原 FEAT-019，被 plugin_health 部分替代，看需求）
 

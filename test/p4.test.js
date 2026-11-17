@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../index.js'
+import { SCHEMA_VERSION } from '../lib/storage/schema.js'
 
 function rmSafe(dir) {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }) } catch { /* 回收 */ }
@@ -219,7 +220,7 @@ test('plugin_health：自观测快照（Service 状态/计数/审计链）', asy
   try {
     const { aisoc } = await apply(quietCtx(), tempConfig(dir))
     const h = await aisoc.tools.aisoc_plugin_health.execute({})
-    assert.equal(h.data.schema_version, 5)
+    assert.equal(h.data.schema_version, SCHEMA_VERSION)
     assert.match(h.data.plugin_version, /^\d+\.\d+\.\d+/, 'health 暴露发布版本（排障锚点）')
     assert.equal(h.data.services.ingest, true)
     assert.equal(h.data.services.detect, true)

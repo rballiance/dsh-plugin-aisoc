@@ -240,6 +240,14 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dsh-aisoc-badge', style: { background: 'rgba(249,115,22,.1)', color: '#fb923c', borderColor: 'rgba(249,115,22,.2)' } }, dash(text));
     }
 
+    /** ATT&CK 徽标 + 推断来源标注（FEAT-026）：inferred 显示"推断"角标，诚实区分规则标注与行为推断 */
+    function tacticBadge(a) {
+      if (!a.tactic) return null;
+      return h('span', { style: { display: 'inline-flex', gap: 4, alignItems: 'center', flex: 'none' } },
+        mitreBadge(a.tactic),
+        a.tactic_source === 'inferred' ? h('span', { className: 'dsh-aisoc-badge', title: '战术由行为特征动态推断（规则未声明 mitre）', style: { background: 'rgba(148,163,184,.12)', color: '#94a3b8', borderColor: 'rgba(148,163,184,.25)', fontSize: 10 } }, '推断') : null);
+    }
+
     function langBadge(text) {
       return h('span', { className: 'dsh-aisoc-badge', style: { background: 'rgba(59,130,246,.1)', color: '#60a5fa', borderColor: 'rgba(59,130,246,.2)' } }, dash(text));
     }
@@ -419,7 +427,7 @@ window.__ModuleLoader__.load({
       },
         h('span', { style: { width: 9, height: 9, borderRadius: '50%', background: SEV_COLORS[a.severity] ?? '#6b7280', flex: 'none' } }),
         h('span', { className: 'dsh-aisoc-rowtitle' }, dash(a.title)),
-        a.tactic ? mitreBadge(a.tactic) : null,
+        tacticBadge(a),
         statusBadge(a.status),
         h('span', { className: 'dsh-aisoc-rowmeta' }, relTime(a.created_at))));
       const listCard = h(Card, {
@@ -433,7 +441,7 @@ window.__ModuleLoader__.load({
 
       const railBody = sel
         ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-            h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, sevBadge(sel.severity), statusBadge(sel.status), sel.tactic ? mitreBadge(sel.tactic) : null),
+            h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, sevBadge(sel.severity), statusBadge(sel.status), tacticBadge(sel)),
             h('div', { style: { fontSize: 13 } }, dash(sel.title)),
             h('div', { className: 'dsh-aisoc-mono dsh-aisoc-muted' }, `${dash(sel.entity)} · ${relTime(sel.created_at)}`),
             sel.verdict ? h('div', null, sectionHead('自动分诊'),
@@ -862,7 +870,7 @@ window.__ModuleLoader__.load({
       const alertRows = ((d && d.alerts && d.alerts.items) ?? []).map((a) => h('div', { key: a.id, className: 'dsh-aisoc-row', style: { cursor: 'default' } },
         h('span', { style: { width: 9, height: 9, borderRadius: '50%', background: SEV_COLORS[a.severity] ?? '#6b7280', flex: 'none' } }),
         h('span', { className: 'dsh-aisoc-rowtitle' }, dash(a.title)),
-        a.tactic ? mitreBadge(a.tactic) : null,
+        tacticBadge(a),
         statusBadge(a.status),
         h('span', { className: 'dsh-aisoc-rowmeta' }, relTime(a.created_at)),
         h('button', { type: 'button', className: 'dsh-aisoc-button', title: 'ACK 认领（升级时钟归零）', onClick: () => mutate('alert_update', { id: a.id, action: 'ack', by: 'console' }, { then: q.load }) }, 'ACK')));

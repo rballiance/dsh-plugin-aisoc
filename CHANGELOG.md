@@ -8,6 +8,7 @@
 
 ### Added
 
+- **告警侧 ATT&CK 动态推断（FEAT-026 收口）**：规则未声明 mitre 时按事件行为特征推断战术/技术（`lib/attack.js` 信号表与 starter-rules 语义镜像），`alert.tactic_source=rule|inferred|unknown` 诚实标注；`SCHEMA_VERSION` 5→6 轻迁移；规则导入 tactic/technique 转为可选；MITRE 战术清单单点化；页面告警"推断"角标
 - **装配表驱动**：adapter 装配从 17 个 if 块重构为 `SERVICES` 元数据表循环（key/enabled 门控/mount 多实例/after 钩子）——新增 service 成本降为表尾一项
 - **设置面板（FEAT-023）**：控制台新增「设置」Tab——运行时配置覆盖层：白名单从 configSchema 单点派生（45+ 项），覆盖存 meta 表（重启持久，装配期 merge），页面写时热生效；锁定域（storage/console/infra/结构数组）仅展示；装配期快照字段标「重启生效」；secret 写入生效不回显（读侧掩码）；变更进审计哈希链；Agent 工具 `aisoc_config_get`（53 个）；写端点 `settings_update` 纳入写鉴权
 - **SMTP 通知通道**：notifier 四级收口第三级真实落地——`lib/smtp.js` 最小 SMTP 客户端（零依赖，不引 nodemailer）：明文/STARTTLS 升级/smtps 直连、AUTH PLAIN、多收件人、头值 CRLF 注入过滤、DATA 行首点透明化、超时贯穿；`notifier.smtp` 配置节（host/port/secure/starttls/username/password/from/to，password 为 secret）；配置不完整或发送失败显式降级 inbox 并留痕；协议级测试用真实 TCP server 断言完整命令序列

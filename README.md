@@ -111,6 +111,7 @@ ctx.aisoc.extend.bus.on('aisoc/alert-detected', handler)
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | 完整架构：Service 契约、总线事件、业务流程图（§14）、扩展点契约（§15） |
 | [docs/release.md](docs/release.md) | 标准发布方案：检查清单、发布步骤、升级/回滚 |
+| [docs/roadmap.md](docs/roadmap.md) | 待办清单：功能缺口、技术债、执行顺序 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
 
 ## 版本

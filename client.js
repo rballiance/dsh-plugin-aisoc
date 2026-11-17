@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
         'tab.audit': '审计',
         'tab.compliance': '合规',
         'tab.explore': '数据探索',
+        'tab.settings': '设置',
         'panel.refresh': '刷新',
         'panel.loading': '加载中…',
         'panel.error': '无法连接 AiSOC API',
@@ -58,6 +59,7 @@ window.__ModuleLoader__.load({
         'tab.audit': 'Audit',
         'tab.compliance': 'Compliance',
         'tab.explore': 'Explore',
+        'tab.settings': 'Settings',
         'panel.refresh': 'Refresh',
         'panel.loading': 'Loading…',
         'panel.error': 'Cannot reach AiSOC API',
@@ -1327,6 +1329,115 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-aisoc-grid2' }, schemaCard, resultCard)));
     }
 
+    /** 设置面板（FEAT-023）：运行时覆盖层 UI——白名单字段分组渲染，写 settings_update（写鉴权），热生效 + 重启提示 */
+    function SettingsTab(props) {
+      const t = props.t;
+      const q = useEndpoint('settings');
+      const s = q.data;
+      // draft: {path: 原始字符串}——未保存的编辑；null 表示无修改
+      const [draft, setDraft] = useState({});
+      const [result, setResult] = useState(null);
+      const [busy, setBusy] = useState(false);
+
+      const DOMAIN_NAMES = {
+        timeout: '通用', rate_limit: '限流', ingest: '摄取', detect: '检测', triage: 'AI 研判',
+        cases: '案件', playbook: '剧本', actions: '响应动作', intel: '情报', escalate: '升级时钟',
+        notifier: '通知', hunt: '狩猎', infra: '外部基础设施', reports: '报告', retention: '保留期',
+        budget: 'AI 预算', evidence: '证据签名', demo_mode: '演示模式',
+      };
+      const groups = {};
+      for (const f of (s && s.fields) ?? []) {
+        const dom = f.path.split('.')[0];
+        (groups[dom] ??= []).push(f);
+      }
+
+      const setField = (path, v) => setDraft((d) => ({ ...d, [path]: v }));
+      const display = (f) => {
+        if (draft[f.path] !== undefined) return draft[f.path];
+        if (f.secret) return '';
+        if (f.type === 'array') return JSON.stringify(f.current ?? []);
+        return f.current === null || f.current === undefined ? '' : String(f.current);
+      };
+      const dirty = Object.keys(draft).length > 0;
+
+      const save = () => {
+        const changes = {};
+        for (const f of (s && s.fields) ?? []) {
+          if (draft[f.path] === undefined || f.locked) continue;
+          const raw = draft[f.path];
+          if (f.secret && raw === '') continue; // 密码框留空 = 不修改
+          if (f.type === 'boolean') changes[f.path] = raw === true || raw === 'true';
+          else if (f.type === 'number') changes[f.path] = Number(raw);
+          else if (f.type === 'array') {
+            try { changes[f.path] = JSON.parse(raw); } catch { changes[f.path] = raw; } // 让服务端校验拒绝并给出理由
+          } else changes[f.path] = raw;
+        }
+        if (Object.keys(changes).length === 0) return;
+        setBusy(true);
+        callApi('settings_update', { changes })
+          .then((r) => { setResult(r); if (r.ok) { setDraft({}); q.load(); } })
+          .catch(() => setResult({ ok: false, error: { message: '网络错误' } }))
+          .finally(() => setBusy(false));
+      };
+      const resetOne = (path) => {
+        setBusy(true);
+        callApi('settings_update', { reset: [path] })
+          .then((r) => { setResult(r); if (r.ok) q.load(); })
+          .catch(() => setResult({ ok: false, error: { message: '网络错误' } }))
+          .finally(() => setBusy(false));
+      };
+
+      const controlFor = (f) => {
+        if (f.locked) return h('span', { className: 'dsh-aisoc-mono dsh-aisoc-muted', style: { fontSize: 12 } }, f.secret ? (f.current ? '已配置' : '未配置') : JSON.stringify(f.current));
+        if (f.type === 'boolean') {
+          const on = draft[f.path] !== undefined ? draft[f.path] === true || draft[f.path] === 'true' : f.current === true;
+          return h('span', { className: 'dsh-aisoc-slider', 'data-on': on || undefined, onClick: () => setField(f.path, !on), role: 'switch', 'aria-checked': on });
+        }
+        if (f.enum) {
+          return h('select', { value: display(f), onChange: (e) => setField(f.path, e.target.value), style: inputStyle },
+            f.enum.map((v) => h('option', { key: v, value: v }, v)));
+        }
+        const type = f.type === 'number' ? 'number' : f.secret ? 'password' : 'text';
+        const extra = f.type === 'number' ? { min: f.min ?? undefined, max: f.max ?? undefined } : {};
+        const placeholder = f.secret ? (f.current ? '已配置——留空保持不变' : '') : '';
+        return h('input', { type, value: display(f), placeholder, onChange: (e) => setField(f.path, e.target.value), style: inputStyle, spellCheck: false, ...extra });
+      };
+
+      const inputStyle = { flex: 1, minWidth: 0, minHeight: 27, padding: '0 10px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)', font: 'inherit', fontSize: 12 };
+
+      const resultBar = !result ? null : result.ok
+        ? h('div', { className: 'dsh-aisoc-ok', style: { fontSize: 12 } },
+            `✓ 已应用 ${result.data.applied.length} 项`,
+            result.data.restart_required.length ? `；以下需重启 dsh 才对调度器生效：${result.data.restart_required.join(', ')}` : '',
+            result.data.rejected.length ? `；拒绝 ${result.data.rejected.length} 项` : '')
+        : h('div', { className: 'dsh-aisoc-error', style: { fontSize: 12 } }, `✗ ${result.error?.message ?? '失败'}`);
+
+      const cards = Object.entries(groups).map(([dom, fs]) => h(Card, {
+        key: dom,
+        title: DOMAIN_NAMES[dom] ?? dom,
+      },
+        fs.map((f) => h('div', { key: f.path, style: { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)' } },
+          h('div', { style: { width: 230, flex: 'none' } },
+            h('div', { style: { fontSize: 12.5, fontWeight: 450 } }, f.path.split('.').slice(1).join('.')),
+            h('div', { style: { fontSize: 10.5, color: 'var(--dsw-alias-label-secondary)' } },
+              f.overridden ? '面板覆盖' : (f.locked ? '锁定（装配期）' : `默认 ${JSON.stringify(f.default)}`),
+              f.restart_hint ? ' · 重启生效' : '')),
+          controlFor(f),
+          f.overridden && !f.locked ? h('button', { type: 'button', className: 'dsh-aisoc-button', style: { flex: 'none' }, disabled: busy, onClick: () => resetOne(f.path), title: '恢复默认（清除面板覆盖）' }, '↺') : null,
+          draft[f.path] !== undefined && !f.locked ? h('span', { className: 'dsh-aisoc-badge', style: { color: BRAND, borderColor: `${BRAND}55`, background: `${BRAND}14`, flex: 'none' } }, '改') : null))));
+
+      return h('div', null,
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: false, guide: true }),
+        h(Card, { title: '设置（运行时覆盖层——宿主 patch.yml 仍是配置真源，此处覆盖存库且重启持久）', onRefresh: () => { setDraft({}); q.load(); } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 } },
+            h('button', { type: 'button', className: 'dsh-aisoc-button', 'data-active': dirty || undefined, disabled: busy || !dirty, onClick: save }, busy ? '保存中…' : `保存修改${dirty ? `（${Object.keys(draft).length}）` : ''}`),
+            dirty ? h('button', { type: 'button', className: 'dsh-aisoc-button', disabled: busy, onClick: () => setDraft({}) }, '放弃') : null,
+            resultBar),
+          h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 11.5 } },
+            '改动立即生效并存库（重启 dsh 后仍生效）；标「重启生效」的字段对调度器等装配期组件需重启 dsh；锁定字段（storage/console/infra）与结构数组请编辑 patch.yml。')),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 } }, cards));
+    }
+
     /** Sidebar glyph: shield（currentColor 跟随行 hover/选中状态） */
     function PanelIcon(props) {
       const size = props.size;
@@ -1356,6 +1467,7 @@ window.__ModuleLoader__.load({
       { id: 'audit', key: 'tab.audit', Comp: AuditTab, order: 200 },
       { id: 'compliance', key: 'tab.compliance', Comp: ComplianceTab, order: 210 },
       { id: 'explore', key: 'tab.explore', Comp: ExploreTab, order: 220 },
+      { id: 'settings', key: 'tab.settings', Comp: SettingsTab, order: 230 },
     ];
 
     /** 主列页面：标题 + tab 导航 + 内容。

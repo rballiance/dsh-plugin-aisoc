@@ -341,6 +341,12 @@ test('审计链：同毫秒高频写入不误报断链（seq 单调排序）+ �
     const v1 = db.verifyAuditChain()
     assert.equal(v1.ok, true, `同毫秒高频写入后链必须连续（实际: ${v1.reason ?? 'ok'} @ ${v1.brokenAt ?? ''}）`)
 
+    // O(1) append 后链仍连续（链尾状态内存推进的正确性）
+    db.appendAudit({ action: 'chain.tail.probe', resource: 'events', resource_id: '0' })
+    const v1b = db.verifyAuditChain()
+    assert.equal(v1b.ok, true, '内存链尾推进后新行串链正确')
+    assert.equal(v1b.entries, v1.entries + 1)
+
     // 篡改检测仍然有效：破坏一条已入链的 entry_hash → 重放失败
     const rows = db.driver.all('audit_log')
     db.driver.adminUpdate('audit_log', rows[10].id, { entry_hash: 'deadbeef' })
@@ -350,7 +356,7 @@ test('审计链：同毫秒高频写入不误报断链（seq 单调排序）+ �
 
     // reseal：按确定性排序重算哈希修复（显式授权操作，留痕）
     const re = db.resealAuditChain()
-    assert.equal(re.resealed, 60)
+    assert.equal(re.resealed, v1b.entries, 'reseal 覆盖全部既有行')
     const v3 = db.verifyAuditChain()
     assert.equal(v3.ok, true)
     const sealed = db.driver.get('audit_log', re.audit_id)

@@ -22,7 +22,7 @@
 
 ## 2. 功能缺口（用户可感知）
 
-- [ ] **设置面板**（原 FEAT-023）：页面可视化改配置，替代"编辑 patch.yml/Schemastery"断层——13 Tab 齐了但配置改不了，体验缺口最大
+- [x] **设置面板**（原 FEAT-023，2026-11-17 落地）：运行时配置覆盖层——白名单从 configSchema 单点派生，覆盖存 meta 表（重启持久，装配期 merge），页面热生效；secret 写入生效不回显；变更进审计哈希链；锁定域（storage/console/infra/结构数组）仅展示；Agent 工具 `aisoc_config_get` 同步暴露（52→53）
 - [ ] **SMTP 通知通道**：notifier.js 显式降级标记（"P4 接入 SMTP"）——通知闭环最薄弱环节
 - [ ] **外部依赖熔断**：OpenSearch/Neo4j/连接器拉取加熔断 + 冷却 + 半开探测（对齐原 FEAT-016 语义）
 - [ ] **告警侧 ATT&CK 动态推断**：告警产生时按规则 mitre + 行为特征映射战术（对齐原 FEAT-026）

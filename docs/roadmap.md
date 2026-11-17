@@ -34,7 +34,7 @@
 - [x] **appendAudit O(1) 化**（2026-11-17）：链尾状态内存恢复，append 不再全量拉取+排序；sqlite 驱动（生产默认）收益完全兑现。附注：json 驱动下瓶颈移至其 flush 全量序列化（驱动固有，量大用 sqlite）
 - [x] **verify 结果缓存**（2026-11-17）：方案修正——db 层**不做**缓存（绕过 API 的篡改必须每次重放可见，宁可慢不可错），消费层落地：console.buildAudit / healthSnapshot 按 audit_log count 门控缓存，页面轮询免 O(n) 重放；显式验证工具保持全价
 - [x] **错误类型统一**（2026-11-17）：escalate.js 3 处裸 `Error` → `AisocError`（NOT_FOUND/BAD_REQUEST，404/500 语义区分）
-- [ ] **装配表驱动**：adapter.js 213 行 if 链 → 每个 service 导出 `{key, deps, enabled, create}` 元数据循环装配（加第 12 个服务前做）
+- [x] **装配表驱动**（2026-11-17）：adapter 17 个装配块 → `SERVICES` 元数据表（key/enabled/mount/after）循环装配——门控条件（config 开关 + 依赖 service 存在性）显式化，加新 service 只在表尾追加一项；hunt 双挂载（hunt/retention）、detect 种子规则/rules_dir 导入、intel KEV 调度、infra 自动初始化以 after 钩子保留；行为 100% 等价（76 测试全绿）
 - [ ] 小重复：note id 手写 4+ 处 → `newId('note')`；审计 action 字面量 10+ 处 → 常量表
 - [ ] 文档：architecture.md §14 端点计数 34=25+9 已漂移（实际 36=25+11）
 

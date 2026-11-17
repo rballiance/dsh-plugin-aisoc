@@ -232,8 +232,8 @@ test('infra 编排：compose 生成 / 只读门 / 状态探测 / 异步端点', 
     const { composeYaml } = await import('../lib/services/infra.js')
     const yaml = composeYaml(aisoc.config.infra, 'D:/tmp/infra')
     assert.match(yaml, /clickhouse\/clickhouse-server:23\.8/)
-    assert.match(yaml, /neo4j:5-community/)
-    assert.match(yaml, /opensearchproject\/opensearch/)
+    assert.match(yaml, /neo4j:5\.15-community/)
+    assert.match(yaml, /opensearchproject\/opensearch:2\.11\.0/)
     assert.match(yaml, /127\.0\.0\.1:18123:8123/)
     assert.match(yaml, /D:\/tmp\/infra\/clickhouse/)
 

@@ -40,7 +40,11 @@ test('json 驱动：建表/CRUD/重复 id 拒绝', async () => {
 })
 
 test('跨重启持久化：meta/schema 版本 + 数据保留（json + sqlite 双驱动真实落盘）', async () => {
-  for (const driver of ['json', 'sqlite']) {
+  // node:sqlite 需 Node ≥ 22.5；Node 20 环境仅跑 json 用例（CI 矩阵 20 由 json 覆盖，22/24 双驱动）
+  let hasSqlite = true
+  try { await import('node:sqlite') } catch { hasSqlite = false }
+  const drivers = hasSqlite ? ['json', 'sqlite'] : ['json']
+  for (const driver of drivers) {
     const dir = mkdtempSync(join(tmpdir(), 'aisoc-meta-' + driver))
     try {
       const p = join(dir, 'db')

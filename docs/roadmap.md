@@ -23,7 +23,7 @@
 ## 2. 功能缺口（用户可感知）
 
 - [x] **设置面板**（原 FEAT-023，2026-11-17 落地）：运行时配置覆盖层——白名单从 configSchema 单点派生，覆盖存 meta 表（重启持久，装配期 merge），页面热生效；secret 写入生效不回显；变更进审计哈希链；锁定域（storage/console/infra/结构数组）仅展示；Agent 工具 `aisoc_config_get` 同步暴露（52→53）
-- [ ] **SMTP 通知通道**：notifier.js 显式降级标记（"P4 接入 SMTP"）——通知闭环最薄弱环节
+- [x] **SMTP 通知通道**（2026-11-17）：`lib/smtp.js` 零依赖最小客户端（明文/STARTTLS/smtps + AUTH PLAIN + 多收件人 + CRLF 注入过滤 + 点透明化）；`notifier.smtp` 配置节（password 为 secret，设置面板自动跟上）；失败显式降级 inbox 留痕；协议级测试（真实 TCP server 断言命令序列）。未覆盖：附件 MIME、8bitMIME 协商（需要时再扩）
 - [ ] **外部依赖熔断**：OpenSearch/Neo4j/连接器拉取加熔断 + 冷却 + 半开探测（对齐原 FEAT-016 语义）
 - [ ] **告警侧 ATT&CK 动态推断**：告警产生时按规则 mitre + 行为特征映射战术（对齐原 FEAT-026）
 - [ ] 多实例 profile（原 FEAT-024，低优先）

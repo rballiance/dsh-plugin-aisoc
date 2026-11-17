@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **设置面板（FEAT-023）**：控制台新增「设置」Tab——运行时配置覆盖层：白名单从 configSchema 单点派生（45+ 项），覆盖存 meta 表（重启持久，装配期 merge），页面写时热生效；锁定域（storage/console/infra/结构数组）仅展示；装配期快照字段标「重启生效」；secret 写入生效不回显（读侧掩码）；变更进审计哈希链；Agent 工具 `aisoc_config_get`（53 个）；写端点 `settings_update` 纳入写鉴权
+- **SMTP 通知通道**：notifier 四级收口第三级真实落地——`lib/smtp.js` 最小 SMTP 客户端（零依赖，不引 nodemailer）：明文/STARTTLS 升级/smtps 直连、AUTH PLAIN、多收件人、头值 CRLF 注入过滤、DATA 行首点透明化、超时贯穿；`notifier.smtp` 配置节（host/port/secure/starttls/username/password/from/to，password 为 secret）；配置不完整或发送失败显式降级 inbox 并留痕；协议级测试用真实 TCP server 断言完整命令序列
+
 ## [0.2.0] - 2026-11-16
 
 ### Added

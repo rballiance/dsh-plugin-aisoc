@@ -187,3 +187,45 @@ test('证据包：确定性导出、复验通过、篡改被发现；审计链�
     rmSafe(dir)
   }
 })
+
+test('解除动词闭环：默认过能力门；开关开启后 执行→解除 成对入账且审计可证恢复', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aisoc-undo-'))
+  try {
+    const { aisoc } = await apply(quietCtx(), tempConfig(dir))
+    // 解除动词同样受能力门管控（write 级，默认关）
+    await assert.rejects(
+      () => aisoc.actions.execute({ verb: 'unisolate_host', params: { host: 'ws-1' }, idempotency_key: 'u0' }),
+      (e) => e.code === 'AISOC_APPROVAL_REQUIRED',
+    )
+    await assert.rejects(
+      () => aisoc.actions.execute({ verb: 'unblock_ip', params: { ip: '1.2.3.4' }, idempotency_key: 'u0b' }),
+      (e) => e.code === 'AISOC_APPROVAL_REQUIRED',
+    )
+
+    const { aisoc: aisoc2 } = await apply(quietCtx(), tempConfig(join(dir, 'on'), {
+      actions: { autonomy: { notify: true, write: true, destructive: true } },
+    }))
+    // 执行 → 解除：效应状态成对（isolated → connected）
+    const act = await aisoc2.actions.execute({ verb: 'isolate_host', params: { host: 'ws-1' }, idempotency_key: 'op-a' })
+    assert.equal(act.verification.effect.state, 'isolated')
+    const undo = await aisoc2.actions.execute({ verb: 'unisolate_host', params: { host: 'ws-1' }, idempotency_key: 'op-b' })
+    assert.equal(undo.status, 'executed')
+    assert.equal(undo.verification.effect.state, 'connected')
+
+    const verbs = aisoc2.actions.listActions({}).map((r) => r.verb)
+    assert.deepEqual(verbs, ['isolate_host', 'unisolate_host'], '执行与解除各留一条台账')
+
+    // 审计链两条 ACTION_EXECUTED——事后可证「已解除」
+    const audited = aisoc2.db.all('audit_log').filter((r) => r.action === 'action.executed').map((r) => r.changes?.verb)
+    assert.deepEqual(audited, ['isolate_host', 'unisolate_host'])
+    assert.equal(aisoc2.db.verifyAuditChain().ok, true)
+
+    // 误用未知解除动词仍封闭表拒绝
+    await assert.rejects(
+      () => aisoc2.actions.execute({ verb: 'unlaunch_missile', params: {}, idempotency_key: 'x' }),
+      (e) => e.code === 'AISOC_BAD_REQUEST',
+    )
+  } finally {
+    rmSafe(dir)
+  }
+})

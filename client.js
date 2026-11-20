@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
         'tab.explore': '数据探索',
         'tab.settings': '设置',
         'panel.refresh': '刷新',
+        'panel.autorefresh': '自动刷新',
         'panel.loading': '加载中…',
         'panel.error': '无法连接 AiSOC API',
         'panel.empty': '暂无数据',
@@ -63,6 +64,7 @@ window.__ModuleLoader__.load({
         'tab.explore': 'Explore',
         'tab.settings': 'Settings',
         'panel.refresh': 'Refresh',
+        'panel.autorefresh': 'Auto-refresh',
         'panel.loading': 'Loading…',
         'panel.error': 'Cannot reach AiSOC API',
         'panel.empty': 'No data',
@@ -207,10 +209,15 @@ window.__ModuleLoader__.load({
         .catch(() => showToast('操作失败：网络错误', 'err'));
     }
 
+    // 自动刷新信号：AisocPanel 每 30s 心跳写入；非 0 时所有 useEndpoint 的 load 依赖变化 → 当前页数据重载。
+    // 闭包内全局而非 props 传递——内置 Tab 与外部注入 Tab（api.useEndpoint）走同一实现，零改造受益。
+    let liveTick = 0;
+
     /** 懒加载端点 hook */
     function useEndpoint(endpoint, payload) {
       const [state, setState] = useState({ data: null, err: null, loading: true });
       const key = JSON.stringify(payload ?? null);
+      const rt = liveTick;
       const load = useCallback(() => {
         setState((s) => ({ ...s, err: null, loading: true }));
         callApi(endpoint, payload)
@@ -220,7 +227,7 @@ window.__ModuleLoader__.load({
             loading: false,
           }))
           .catch(() => setState({ data: null, err: 'network', loading: false }));
-      }, [endpoint, key]); // eslint-disable-line react-hooks/exhaustive-deps
+      }, [endpoint, key, rt]); // eslint-disable-line react-hooks/exhaustive-deps
       useEffect(() => { load(); }, [load]);
       return { ...state, load };
     }
@@ -1619,12 +1626,21 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const api = props.api ?? { callApi, mutate, useEndpoint };
       const [tab, setTab] = useState('overview');
-      // 30s 心跳：所有相对时间（relTime）随重渲染自动保鲜，无需各页自建定时器
-      const [, setTimeTick] = useState(0);
+      // 30s 心跳：相对时间（relTime）随重渲染保鲜；「自动刷新」开启时同时驱动数据重载（SOC 值守模式）
+      const [timeTick, setTimeTick] = useState(0);
+      const [autoRefresh, setAutoRefresh] = useState(() => {
+        try { return localStorage.getItem('aisoc.autorefresh') === '1'; } catch { return false; }
+      });
       useEffect(() => {
         const id = setInterval(() => setTimeTick((x) => x + 1), 30000);
         return () => clearInterval(id);
       }, []);
+      // 每次渲染同步信号：开=当前 tick（数据随心跳重载）；关=0（仅时间保鲜，不打 API）
+      useEffect(() => { liveTick = autoRefresh ? timeTick : 0; });
+      const toggleAutoRefresh = () => setAutoRefresh((v) => {
+        try { localStorage.setItem('aisoc.autorefresh', v ? '0' : '1'); } catch { /* 隐私模式等：仅本次会话生效 */ }
+        return !v;
+      });
       // 聚合内置 Tab + 外部注入 Tab（order 排序；外部 entry 形状兼容 meta 包裹/直接字段两种）
       const extraTabs = (() => {
         try {
@@ -1659,7 +1675,17 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'dsh-aisoc-page' },
         h('style', null, css),
         h('div', { className: 'dsh-aisoc-inner' },
-          h('h1', { className: 'dsh-aisoc-title' }, `🛡 ${t('panel.title')}`),
+          h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 12 } },
+            h('h1', { className: 'dsh-aisoc-title' }, `🛡 ${t('panel.title')}`),
+            h('span', { className: 'dsh-aisoc-spacer' }),
+            h('button', {
+              type: 'button', className: 'dsh-aisoc-button',
+              style: { minHeight: 26, fontSize: 11.5, flex: 'none' },
+              'data-active': autoRefresh || undefined,
+              'aria-pressed': autoRefresh ? 'true' : 'false',
+              title: '每 30 秒重新加载当前页数据——SOC 值守模式；关闭则仅手动刷新。选择记忆在本机。',
+              onClick: toggleAutoRefresh,
+            }, `⟳ ${t('panel.autorefresh')}`)),
           h('p', { className: 'dsh-aisoc-intro' }, t('panel.description')),
           h('nav', { className: 'dsh-aisoc-tabs', role: 'tablist', 'aria-label': t('panel.title') }, tabButtons),
           h('main', { className: 'dsh-aisoc-main' },

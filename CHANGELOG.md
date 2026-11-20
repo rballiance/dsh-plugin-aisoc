@@ -8,6 +8,7 @@
 
 ### Added
 
+- **规则试运行 dry-run**（FEAT-125）：草稿规则对近 N 小时事件流回放（1h–720h 窗口），报告扫描/条件命中/预计新告警（按线上去重语义合并）+ 命中样本 + 来源分布——不落告警、不写 window_state、不进规则库；窗口规则内存模拟聚合语义；试运行进审计（`rule.dry_run`）。Agent 工具 `aisoc_dry_run_rule` + 面板规则页「试运行」卡（Ctrl+Enter 执行、预计告警 ≥20/≥100 分级噪声提示）
 - **响应动作解除闭环**：新增恢复性动词 `unisolate_host`/`unblock_ip`/`reenable_account`/`release_file`（write 级，受 autonomy 开关/审批门管控）——与执行动词一一配对，审计链可证「执行 → 已解除」；`aisoc_execute_action` 描述同步
 - **面板自动刷新开关**：标题区「⟳ 自动刷新」toggle（30s 心跳驱动全部 useEndpoint 重载，选择 localStorage 记忆）；关闭时仅相对时间保鲜，不打 API；内置 Tab 与外部注入 Tab 零改造受益
 

@@ -627,6 +627,21 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const [openId, setOpenId] = useState(null);
       const q = useEndpoint('rules');
+      // —— 规则试运行（dry-run）：草稿规则回放近 N 小时事件，上线前评估噪声 ——
+      const [draft, setDraft] = useState('{\n  "id": "DRAFT-MY-RULE",\n  "name": "我的新规则",\n  "severity": "high",\n  "match": { "action": "auth.login", "window": { "count": 5, "within_ms": 300000 } }\n}');
+      const [hours, setHours] = useState('24');
+      const [dr, setDr] = useState(null);
+      const [drBusy, setDrBusy] = useState(false);
+      const runDry = () => {
+        if (drBusy) return;
+        let rule;
+        try { rule = JSON.parse(draft); } catch (e) { setDr({ err: `JSON 解析失败：${e.message}` }); return; }
+        setDrBusy(true);
+        callApi('dry_run_rule', { rule, hours: Number(hours) || 24 })
+          .then((r) => setDr(r.ok ? r.data : { err: r.error?.message ?? '试运行失败' }))
+          .catch(() => setDr({ err: '网络错误' }))
+          .finally(() => setDrBusy(false));
+      };
       const items = (q.data && q.data.items) ?? [];
       const rows = [];
       for (const r of items) {
@@ -673,12 +688,68 @@ window.__ModuleLoader__.load({
         ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginBottom: 10 } },
             `${items.length} 条规则 · 窗口状态 ${q.data.window_state ?? 0} 组 · AISOC 语言徽标（内置声明式规则）`)
         : null;
+      // 试运行结果：指标行（预计告警多 → 噪声提示）+ 窗口备注 + 命中样本 + 来源分布（拆块渲染，层级浅）
+      const dryMetrics = h('div', { className: 'dsh-aisoc-metrics' },
+        [['扫描事件', dr.scanned], ['条件命中', dr.matched], ['预计新告警', dr.would_alert]].map(([label, n]) => {
+          const color = dr.would_alert >= 100 ? '#ef4444' : dr.would_alert >= 20 ? '#f97316' : undefined;
+          return h('div', { key: label, className: 'dsh-aisoc-metric', style: { padding: '8px 12px' } },
+            h('div', { className: 'dsh-aisoc-num', style: { fontSize: 18, color } }, String(n)),
+            h('div', { className: 'dsh-aisoc-mlabel' }, label));
+        }),
+        dr.would_alert >= 20 ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 6, flexBasis: '100%' } },
+          '预计告警偏多——考虑收紧 match 条件或加 window 聚合，避免上线即噪声') : null);
+      const drySamples = dr.samples && dr.samples.length ? h('div', { style: { marginTop: 10 } },
+        sectionHead(`命中样本（前 ${dr.samples.length}）`),
+        h('div', { className: 'dsh-aisoc-rowlist' }, dr.samples.slice(0, 10).map((s, i) =>
+          h('div', { key: i, className: 'dsh-aisoc-row', style: { cursor: 'default' } },
+            h('span', { className: 'dsh-aisoc-mono', style: { fontSize: 11 } }, relTime(s.occurred_at)),
+            h('div', { style: { flex: 1, minWidth: 0 } },
+              h('div', { style: { fontSize: 12.5 } }, dash(s.action)),
+              h('div', { className: 'dsh-aisoc-rowmeta dsh-aisoc-mono', style: { fontSize: 11 } }, dash(s.entity))),
+            h('span', { className: 'dsh-aisoc-pill' }, SEV_ZH[s.severity] ?? dash(s.severity)))))) : null;
+      const drySources = dr.by_source && dr.by_source.length ? h('div', { style: { marginTop: 10 } },
+        sectionHead('来源分布'),
+        h('div', { className: 'dsh-aisoc-rowlist' }, dr.by_source.map((x) =>
+          h('div', { key: x.source, style: { marginBottom: 6 } },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 } },
+              h('span', null, dash(x.source)),
+              h('span', { className: 'dsh-aisoc-mono dsh-aisoc-muted' }, String(x.count))),
+            h('div', { className: 'dsh-aisoc-bartrack' },
+              h('div', { className: 'dsh-aisoc-barfill', style: { width: `${Math.round((x.count / dr.by_source[0].count) * 100)}%` } })))))) : null;
+      const dryResult = !dr || dr.err ? null : h('div', { style: { marginTop: 10 } },
+        dryMetrics,
+        dr.note ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 6 } }, dr.note) : null,
+        dr.dedup_note ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 11, marginTop: 4 } }, dr.dedup_note) : null,
+        drySamples,
+        drySources);
+      const dryCard = h(Card, { title: '规则试运行（dry-run——不落告警，上线前评估噪声）' },
+        h('textarea', {
+          className: 'dsh-aisoc-pre', value: draft, rows: 6,
+          style: { width: '100%', resize: 'vertical', marginBottom: 8 },
+          'aria-label': '规则 JSON（Ctrl+Enter 试运行）',
+          onChange: (e) => setDraft(e.target.value),
+          onKeyDown: (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runDry(); } },
+          spellCheck: false,
+        }),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+          h('button', { type: 'button', className: 'dsh-aisoc-button', onClick: runDry, disabled: drBusy || !draft.trim() }, drBusy ? '回放中…' : '试运行'),
+          h('span', { className: 'dsh-aisoc-rowmeta' }, '回放窗口'),
+          h('select', {
+            value: hours, onChange: (e) => setHours(e.target.value), 'aria-label': '回放时间窗',
+            style: { minHeight: 27, fontSize: 12, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)', font: 'inherit' },
+          }, ['1', '6', '24', '72', '168', '720'].map((v) => h('option', { key: v, value: v }, `${v} 小时`))),
+          dr && !dr.err ? h('span', { className: 'dsh-aisoc-rowmeta' }, `扫描 ${dr.scanned} 条事件`) : null,
+          dr && dr.err ? h('span', { className: 'dsh-aisoc-error', style: { fontSize: 12 } }, `⚠ ${dr.err}`) : null),
+        dryResult,
+        h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 8 } },
+          '试运行是纯只读模拟（不落告警、不写窗口状态）；满意后经 Agent 工具 aisoc_import_rules 导入（进审计链）'));
       return h('div', null,
         h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && items.length === 0, guide: true }),
         summary,
         h(Card, { title: '检测目录', onRefresh: q.load }, h('div', { className: 'dsh-aisoc-rowlist' }, rows)),
+        dryCard,
         h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
-          '规则详情 → aisoc_get_rule ｜ 目录 → aisoc_list_rules ｜ 命中统计 → aisoc_rule_stats'));
+          '规则详情 → aisoc_get_rule ｜ 目录 → aisoc_list_rules ｜ 命中统计 → aisoc_rule_stats ｜ 试运行 → aisoc_dry_run_rule'));
     }
 
     // ============ Tab 5：Playbook（三下划线 tab：Playbooks(N) / Run History / Approvals；run 步骤圆点） ============

@@ -16,6 +16,24 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const { useState, useEffect, useCallback } = React;
 
+    /** Tab 渲染边界：任一内置 Tab 抛错时显示具体错误 + 重试，而不是整块空白（空白 = 不可诊断） */
+    const TabBoundary = React.Component
+      ? class extends React.Component {
+        constructor(p) { super(p); this.state = { err: null }; }
+        static getDerivedStateFromError(err) { return { err }; }
+        render() {
+          if (this.state.err) {
+            return h('div', { className: 'dsh-aisoc-error', style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+              h('span', null, `⚠ 页面渲染出错：${String(this.state.err?.message ?? this.state.err)}`),
+              h('button', { type: 'button', className: 'dsh-aisoc-button', onClick: () => this.setState({ err: null }) }, '重试'));
+          }
+          return this.props.children;
+        }
+      }
+      : null;
+    // 宿主 React 暴露 Component 时用边界，否则退化为透传包装器（冒烟桩环境）
+    const BodyWrapper = TabBoundary ?? ((props) => props.children ?? null);
+
     const NS = 'aisoc';
     const PANEL_ID = 'aisoc';
 
@@ -1760,11 +1778,12 @@ window.__ModuleLoader__.load({
           h('p', { className: 'dsh-aisoc-intro' }, t('panel.description')),
           h('nav', { className: 'dsh-aisoc-tabs', role: 'tablist', 'aria-label': t('panel.title') }, tabButtons),
           h('main', { className: 'dsh-aisoc-main' },
-            def.external
-              ? h(() => {
-                try { return h(TabBody, { t, api }); } catch { return h('div', { className: 'dsh-aisoc-empty' }, '外部页面渲染失败——请检查扩展插件'); }
-              })
-              : h(TabBody, { t, api }))));
+            h(BodyWrapper, { key: def.id },
+              def.external
+                ? h(() => {
+                  try { return h(TabBody, { t, api }); } catch { return h('div', { className: 'dsh-aisoc-empty' }, '外部页面渲染失败——请检查扩展插件'); }
+                })
+                : h(TabBody, { t, api })))));
     }
 
     return {

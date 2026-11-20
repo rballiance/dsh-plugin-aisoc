@@ -32,7 +32,7 @@
     "rules",
     "playbooks",
     "hunts",
-    "data",
+    "data/*.js",
     "cordis.patch.yml"
   ],
   "keywords": [

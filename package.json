@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-aisoc",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AiSOC as a dsh (Cordis) plugin — embedded mini-SOC: ingest, detect, correlate, AI triage, ledger, governed response.",
   "type": "module",
   "license": "Apache-2.0",

@@ -59,15 +59,15 @@
 > 基线：原版 20 个业务服务（compose 30+ 容器）、97 连接器、7408 检测规则（2966 可执行）、62 剧本、68 狩猎假设包、marketplace 7588 项。
 > 插件定位是本地嵌入式引擎——以下按"对单进程形态的适配性"过滤后的差距，**已对齐的不列**（检测引擎/关联/AI triage/UEBA/狩猎/剧本+审批/证据包/案件 SLA/KEV/报表导出/审计哈希链/事件湖·图·全文三服务/通知四级+签名 webhook/设置面板/ATT&CK 映射/演示数据）。
 
-### 6.1 A 类——引擎内可承载，价值高（候选 P1/P2）
+### 6.1 A 类——引擎内可承载，价值高（2026-11-20 全部收口）
 
-- [ ] **滑动窗口/序列检测规则**：原版 76 条窗口规则（73 计数聚合 + 3 有序序列）+ 6 个 Sigma correlation 多文档关联；插件规则是单事件匹配，**无时间窗口聚合语义**——"5 分钟内 10 次失败登录"这类检测目前靠 corr 事后聚簇近似。引擎级实质差距，进程内完全可做（事件流滑窗 + 规则声明 window/sequence 字段）
-- [ ] **IOC 富集 fan-out**：原版 enrichment 服务对接 16+ 源（VirusTotal/AbuseIPDB/GreyNoise/Shodan/IPinfo/URLScan + 商业）并发查询 + 缓存；插件 intel 只有 KEV + 本地库，**无外部富集**。opt-in 配置 API key（外呼走熔断器），triage/调查上下文质量直接受益
-- [ ] **预置内容包**：原版 62 生产剧本（25 种 step 类型）/ 68 狩猎假设包（indicators 多操作符 + 正负场景 eval 门禁）；插件引擎已支持但**预置内容近乎为零**——挑高价值场景适配为插件格式（勒索软件/云误配/钓鱼/内部风险/横向移动），机械工作
-- [ ] **蜜罐 honeytokens**：原版独立服务（蜜罐凭据管理 + first-touch 告警）；本地引擎形态下是轻量域（表 + 摄取比对 + 告警），独一份的高信噪比检测源
-- [ ] **报告定时生成 + 邮件投递**：原版定时 PDF/HTML 董事会报告（模板 + 异步 + 邮件投递）；插件 reports 只有按需导出，SMTP 已就绪——增量小（scheduler + HTML 渲染）
-- [ ] **ATT&CK 覆盖漂移时间序列**：原版 purple-team 服务（覆盖热力图按日快照 + drift-diff）；插件 coverage 是静态截面——加一张快照表 + 调度即可
-- [ ] **误报调优闭环**：原版 noise-tuning 页 + FP 反馈 → LLM 调参提案；插件有 rule.suppress 但无 FP 统计面（规则级误报率、抑制趋势）
+- [x] **滑动窗口规则**（复核修正：**FEAT-115 早已实现**，§6 初版判断有误）——`window: {count, within_ms}` 声明式聚合 + `window_state` 持久化 + 按实体分桶去重；本次补 starter 示例规则 `R-AUTH-BRUTE-FORCE-WINDOW`（5 分钟 5 次登录失败）。原版的"有序序列"（3 条）仍未做——序列语义（A 后 B）与计数窗口是两套引擎，有真实用例再扩
+- [x] **IOC 富集 fan-out**（2026-11-20）：`intel.enrichIoc` 本地优先 → 未命中按类型查询 AbuseIPDB（IP 信誉）/VirusTotal（IP/域名/hash 多引擎）并行 fan-out；opt-in 配置 `intel.abuseipdb_api_key`/`intel.virustotal_api_key`（secret 字段）；外呼走熔断器 + 1h TTL 缓存（上限 500 条）+ 审计留痕；同步 `enrich`（playbook 动词用）保持原语义零破坏
+- [x] **蜜罐 honeytokens**（2026-11-20）：`honeytokens` 表（api_key/account/file/endpoint 四类）+ 订阅 event-raw 全文比对（identifier ≥8 字符防误配）→ first-touch 直通 critical 告警（不依赖规则命中）；每蜜罐每日去重；kind→tactic 诚实映射；Agent 工具 3 个 + console 只读端点 + 独立"蜜罐"面板 Tab；schema v7
+- [x] **ATT&CK 覆盖漂移时间序列**（2026-11-20）：`attack_coverage_snapshots` 按日快照（coverage 端点幂等 upsert）+ 近 30 天历史 + 与上一快照 diff（pct_delta/gained/lost 战术）；覆盖页"覆盖漂移"卡片
+- [x] **规则级 FP 统计**（2026-11-20）：alerts verdict（tp/fp/benign/needs_human）按 rule_id 聚合——样本 ≥3 才给率（诚实：小样本不下结论）；coverage 端点 `rule_health` + tuning 行 fp_rate；覆盖页"规则健康"卡片（≥40% 红/≥20% 橙）+ 抑制引导
+- [x] **预置内容包（部分）**（2026-11-20）：starter 剧本 2 → 4（新增凭据攻击响应 PB-CRED-RESPOND、横向移动遏制 PB-LATERAL-CONTAIN）+ 窗口规则示例；狩猎假设包无种子基建（hunt 是 Agent 工具创建式），未做——有需求再立
+- [x] **报告定时生成+邮件投递**（复核修正：**已实现**，§6 初版判断有误）——reports scheduler.every(digest_interval_ms) + notify 通道投递
 
 ### 6.2 B 类——外部生态对接，opt-in（有真实集成需求再做）
 
@@ -86,8 +86,7 @@
 
 ### 6.4 建议节奏
 
-1. **滑动窗口规则**（A 首项，引擎能力补齐，1-2 天含测试）
-2. **预置剧本/狩猎包**（内容适配，量大但零风险，可分批）
-3. **IOC 富集**（opt-in，一次一个源：AbuseIPDB 免费 → VirusTotal → GreyNoise）
-4. **蜜罐**（独立域半天）
-5. B 类按真实集成需求触发，不预做
+1. ~~滑动窗口规则~~ —— 已实现（FEAT-115 复核）
+2. ~~IOC 富集 / 蜜罐 / 覆盖漂移 / FP 统计 / 预置剧本~~ —— 2026-11-20 全部落地
+3. 剩余：**有序序列规则**（原版 3 条，序列语义独立引擎，有真实用例再扩）、**狩猎假设包种子**（需先建 hunt YAML 种子基建）
+4. B 类（ChatOps/工单对接/TAXII/SIEM 回写）按真实集成需求触发，不预做

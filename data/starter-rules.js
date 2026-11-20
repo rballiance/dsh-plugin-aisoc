@@ -72,4 +72,15 @@ export const STARTER_RULES = [
     match: { action: 'audit.log.clear', outcome: 'success' },
     author: 'starter',
   },
+  {
+    // 滑动窗口规则（FEAT-115）：单事件条件 + window 聚合——同实体 within_ms 内出现 count 次即告警
+    id: 'R-AUTH-BRUTE-FORCE-WINDOW',
+    name: 'Brute force login burst (windowed)',
+    description: '5 分钟内同一实体连续 5 次登录失败（凭据爆破）',
+    severity: 'high',
+    tactic: 'credential-access',
+    technique: 'T1110',
+    match: { action: 'auth.login', outcome: 'failure', window: { count: 5, within_ms: 300000 } },
+    author: 'starter',
+  },
 ]

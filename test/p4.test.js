@@ -38,7 +38,8 @@ test('窗口规则：count+within 聚合低严重度事件，第 N 条触发且�
     }
     const alerts = aisoc.db.where('alerts', (a) => a.rule_id === 'R-WIN-FAILED-LOGINS')
     assert.equal(alerts.length, 1, '第 3 条触发（count=3），同键当日去重')
-    assert.equal(aisoc.db.count('window_state'), 1, '窗口状态持久化')
+    // starter 亦含一条 auth.login failure 窗口规则——按本规则过滤计数
+    assert.equal(aisoc.db.where('window_state', (w) => w.rule_id === 'R-WIN-FAILED-LOGINS').length, 1, '窗口状态持久化')
   } finally {
     rmSafe(dir)
   }

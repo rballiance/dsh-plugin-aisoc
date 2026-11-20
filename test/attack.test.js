@@ -46,10 +46,10 @@ test('ATT&CK 推断：信号表各桶命中（与 starter-rules 语义镜像）'
   assert.notEqual(inferTactic(baseEvent({ action: 'auth.login', outcome: 'success' }))?.tactic, 'initial-access')
 })
 
-test('告警侧推断链路：规则声明优先 / 未声明动态推断 / tactic_source 诚实标注 / SCHEMA_VERSION=6 迁移', async () => {
+test('告警侧推断链路：规则声明优先 / 未声明动态推断 / tactic_source 诚实标注 / SCHEMA_VERSION 迁移', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'aisoc-atk-'))
   try {
-    assert.equal(SCHEMA_VERSION, 6, 'schema v6（alerts.tactic_source 轻迁移）')
+    assert.ok(SCHEMA_VERSION >= 6, 'schema >=v6（alerts.tactic_source 轻迁移；v7 蜜罐+覆盖快照新表）')
     const { aisoc } = await apply(quietCtx(), tempConfig(dir, {}))
 
     // ① 声明了 mitre 的规则（starter 集）→ tactic_source=rule，推断不覆盖

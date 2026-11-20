@@ -33,4 +33,34 @@ export const STARTER_PLAYBOOKS = [
       { type: 'action', verb: 'block_ip', params: { ip: '{{ioc_value}}' } },
     ],
   },
+  {
+    // gap A③：凭据窃取响应——凭据爆破/凭据访问类告警
+    id: 'PB-CRED-RESPOND',
+    name: '凭据攻击响应',
+    version: '1.0.0',
+    trigger: { tactic: 'credential-access' },
+    auto_trigger: false,
+    steps: [
+      { type: 'notify', subject: '凭据攻击告警', body: '告警 {{alert_id}} 命中凭据访问类检测（实体：{{entity}}）' },
+      { type: 'enrich', fields: ['ioc', 'entity'] },
+      { type: 'ticket', title: '[cred] 凭据攻击处置：{{alert_id}}', priority: 'high' },
+      { type: 'approve', prompt: '是否强制下线实体会话并重置凭据？（影响该账号当前登录）' },
+      { type: 'action', verb: 'isolate_host', params: { entity: '{{entity}}' } },
+    ],
+  },
+  {
+    // gap A③：横向移动遏制——内网横向探测/远程服务滥用
+    id: 'PB-LATERAL-CONTAIN',
+    name: '横向移动遏制',
+    version: '1.0.0',
+    trigger: { tactic: 'lateral-movement' },
+    auto_trigger: false,
+    steps: [
+      { type: 'notify', subject: '横向移动告警', body: '告警 {{alert_id}} 疑似横向移动（源实体：{{entity}}）' },
+      { type: 'enrich', fields: ['entity'] },
+      { type: 'approve', prompt: '是否隔离源主机 {{entity}}？（会切断其全部网络连接）' },
+      { type: 'action', verb: 'isolate_host', params: { entity: '{{entity}}' } },
+      { type: 'ticket', title: '[lateral] 隔离后追踪：{{alert_id}}', priority: 'high' },
+    ],
+  },
 ]

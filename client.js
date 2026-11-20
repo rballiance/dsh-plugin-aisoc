@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
         'tab.rules': '检测目录',
         'tab.playbooks': 'Playbook',
         'tab.intel': '情报',
+        'tab.honeytokens': '蜜罐',
         'tab.graph': '实体图',
         'tab.operations': '运营健康',
         'tab.audit': '审计',
@@ -54,6 +55,7 @@ window.__ModuleLoader__.load({
         'tab.rules': 'Detection',
         'tab.playbooks': 'Playbooks',
         'tab.intel': 'Intel',
+        'tab.honeytokens': 'Honeytokens',
         'tab.graph': 'Graph',
         'tab.operations': 'Operations',
         'tab.audit': 'Audit',
@@ -843,6 +845,46 @@ window.__ModuleLoader__.load({
         huntCard);
     }
 
+    // ============ Tab：蜜罐（gap A④——只读视图；部署/删除引导到 Agent 工具，单一写入路径） ============
+    const HONEY_KIND_ZH = { api_key: '假 API key', account: '诱饵账号', file: '诱饵文件', endpoint: '诱饵端点' };
+    function HoneyTab(props) {
+      const t = props.t;
+      const q = useEndpoint('honeytokens');
+      const list = (q.data && q.data.honeytokens) ?? [];
+      const triggered = list.filter((x) => (x.triggered_count ?? 0) > 0);
+      const statCards = h('div', { className: 'dsh-aisoc-metrics', style: { marginBottom: 14 } },
+        [['已投放蜜罐', String(list.length), null],
+         ['被触碰过', String(triggered.length), triggered.length > 0 ? '#ef4444' : null],
+         ['累计触碰', String(list.reduce((s, x) => s + (x.triggered_count ?? 0), 0)), null]]
+          .map(([label, n, color]) => h('div', { key: label, className: 'dsh-aisoc-metric', style: { padding: '10px 14px' } },
+            h('div', { className: 'dsh-aisoc-num', style: { fontSize: 20, color: color ?? undefined } }, n),
+            h('div', { className: 'dsh-aisoc-mlabel' }, label))));
+
+      const rows = list.map((x) => h('div', { key: x.id, style: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 -16px', padding: '8px 16px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)' } },
+        h('span', { className: 'dsh-aisoc-badge', style: { background: 'rgba(37,99,235,.1)', color: '#60a5fa', borderColor: 'rgba(37,99,235,.25)', flexShrink: 0 } }, HONEY_KIND_ZH[x.kind] ?? dash(x.kind)),
+        h('div', { style: { flex: 1, minWidth: 0 } },
+          h('div', { style: { fontSize: 13 } }, dash(x.label)),
+          h('div', { className: 'dsh-aisoc-rowmeta' },
+            h('span', { className: 'dsh-aisoc-mono' }, dash(x.identifier)),
+            x.placed_at ? ` · 部署于 ${dash(x.placed_at)}` : '',
+            x.enabled === 0 || x.enabled === false ? ' · 已停用' : '')),
+        (x.triggered_count ?? 0) > 0
+          ? h('span', { className: 'dsh-aisoc-badge', style: { background: 'rgba(239,68,68,.1)', color: '#ef4444', borderColor: 'rgba(239,68,68,.25)', flexShrink: 0 } }, `⚠ 触碰 ${x.triggered_count} 次`)
+          : h('span', { className: 'dsh-aisoc-muted', style: { fontSize: 12, flexShrink: 0 } }, '未被触碰')));
+
+      const listCard = h(Card, { title: `蜜罐清单（${list.length}）——first-touch 即 critical 告警`, onRefresh: q.load },
+        rows.length === 0
+          ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12 } },
+            '尚未投放蜜罐。对 Agent 说「放一个假 AWS key 蜜罐」或调 aisoc_upsert_honeytoken 投放（正常业务永不触碰的假值，任何事件出现即告警）。')
+          : h('div', { className: 'dsh-aisoc-rowlist' }, rows),
+        h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
+          '部署/停用/删除 → aisoc_upsert_honeytoken / aisoc_delete_honeytoken（写操作走 Agent，审计留痕）｜ 触碰告警在告警队列中标注 rule HT-TOUCH'));
+
+      return h('div', null,
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && list.length === 0, guide: false }),
+        q.data ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } }, statCards, listCard) : null);
+    }
+
     // ============ Tab 2：工作队列（queue：待办四类 + SLA 汇总） ============
     function QueueTab(props) {
       const t = props.t;
@@ -989,11 +1031,40 @@ window.__ModuleLoader__.load({
         advRows.length === 0 ? null : h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
           '建议型输出，需人工审核；规则经 starter-rules 配置或 Agent 导入后自动进矩阵'));
 
+      // ⑥ 覆盖漂移：近 30 天快照趋势 + 与上一快照 diff（每日首次打开自动记录）
+      const hist = (d && d.coverage_history) ?? [];
+      const drift = d && d.drift;
+      const driftCard = h(Card, { title: '覆盖漂移（每日快照）' },
+        hist.length <= 1
+          ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12 } }, '暂无历史快照——每日打开覆盖页自动记录一次；改动规则集后可对比漂移。')
+          : h('div', null,
+            h('div', { className: 'dsh-aisoc-mono', style: { fontSize: 12, lineHeight: 1.9 } },
+              hist.slice(-14).map((s) => `${dash(s.date).slice(5)} → ${s.coverage_pct}%`).join('　')),
+            drift ? h('div', { style: { fontSize: 12, marginTop: 8, display: 'flex', gap: 10, flexWrap: 'wrap' } },
+              h('span', { className: 'dsh-aisoc-badge', style: { background: drift.pct_delta >= 0 ? 'rgba(34,197,94,.1)' : 'rgba(239,68,68,.1)', color: drift.pct_delta >= 0 ? '#22c55e' : '#ef4444', borderColor: drift.pct_delta >= 0 ? 'rgba(34,197,94,.25)' : 'rgba(239,68,68,.25)' } },
+                `较 ${dash(drift.since).slice(5)} ${drift.pct_delta >= 0 ? '+' : ''}${drift.pct_delta}%`),
+              (drift.gained ?? []).length ? h('span', { className: 'dsh-aisoc-muted' }, `新覆盖：${drift.gained.join(' / ')}`) : null,
+              (drift.lost ?? []).length ? h('span', { style: { color: '#ef4444' } }, `丢失：${drift.lost.join(' / ')}`) : null) : null));
+
+      // ⑦ 规则健康：FP 率排序（样本 >=3 才给率，>=40% 红 / >=20% 橙）
+      const health = (d && d.rule_health) ?? [];
+      const healthCard = h(Card, { title: '规则健康——误报率' },
+        health.length === 0
+          ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12 } }, '分诊样本 ≥3 的规则才给出 FP 率（triage 判决积累后自动出现）。')
+          : h('div', { className: 'dsh-aisoc-rowlist' }, health.slice(0, 8).map((r) => h('div', { key: r.id, style: { display: 'flex', alignItems: 'center', gap: 10 } },
+            h('div', { style: { flex: 1, minWidth: 0 } },
+              h('div', { style: { fontSize: 13 } }, dash(r.name)),
+              h('div', { className: 'dsh-aisoc-rowmeta' }, `${dash(r.id)} · 已分诊 ${r.triaged}（fp ${r.fp} / tp ${r.tp}）`)),
+            h('span', { className: 'dsh-aisoc-badge', style: { background: r.fp_rate >= 40 ? 'rgba(239,68,68,.1)' : r.fp_rate >= 20 ? 'rgba(249,115,22,.1)' : 'rgba(34,197,94,.1)', color: r.fp_rate >= 40 ? '#ef4444' : r.fp_rate >= 20 ? '#fb923c' : '#22c55e', borderColor: r.fp_rate >= 40 ? 'rgba(239,68,68,.25)' : r.fp_rate >= 20 ? 'rgba(249,115,22,.25)' : 'rgba(34,197,94,.25)' } }, `${r.fp_rate}% FP`)))),
+        health.length === 0 ? null : h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
+          'FP 率 ≥40% 建议降级/抑制（aisoc_suppress_rule）或收紧规则条件'));
+
       return h('div', null,
         h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           covStatCards,
           h('div', { className: 'dsh-aisoc-grid2' }, matrixCard, tuningCard),
+          h('div', { className: 'dsh-aisoc-grid2' }, driftCard, healthCard),
           advisorCard) : null);
     }
 
@@ -1474,6 +1545,7 @@ window.__ModuleLoader__.load({
       { id: 'rules', key: 'tab.rules', Comp: RulesTab, order: 150 },
       { id: 'playbooks', key: 'tab.playbooks', Comp: PlaybooksTab, order: 160 },
       { id: 'intel', key: 'tab.intel', Comp: IntelTab, order: 170 },
+      { id: 'honeytokens', key: 'tab.honeytokens', Comp: HoneyTab, order: 175 },
       { id: 'graph', key: 'tab.graph', Comp: EntityGraphTab, order: 180 },
       { id: 'operations', key: 'tab.operations', Comp: OperationsTab, order: 190 },
       { id: 'audit', key: 'tab.audit', Comp: AuditTab, order: 200 },

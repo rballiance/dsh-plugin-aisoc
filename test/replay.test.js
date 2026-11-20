@@ -48,9 +48,10 @@ test('回放门：黄金集精确匹配 + 良性零告警', async () => {
     // 棘轮断言：黄金集精确相等（少触发=退化，多触发=需重审黄金集）
     assert.deepEqual(fired, GOLDEN)
 
-    // 覆盖断言：starter 规则集中每条规则都被黄金集覆盖（防止加了规则忘了配 fixture）
-    const uncovered = STARTER_RULES.filter((r) => !(r.id in GOLDEN))
-    assert.deepEqual(uncovered.map((r) => r.id), [], '每条 starter 规则必须有回放 fixture')
+    // 覆盖断言：starter 规则集中每条规则都被黄金集覆盖（防止加了规则忘了配 fixture）。
+    // 窗口规则例外：需同实体多事件流式触发（count/within 语义），单事件回放门不适用——由 p4.test.js 专项覆盖。
+    const uncovered = STARTER_RULES.filter((r) => !(r.id in GOLDEN) && !r.match?.window)
+    assert.deepEqual(uncovered.map((r) => r.id), [], '每条非窗口 starter 规则必须有回放 fixture')
   } finally {
     rmSafe(dir)
   }

@@ -4,6 +4,16 @@
 
 存储版本 `SCHEMA_VERSION` 独立单调递增（见 `lib/storage/schema.js`），每 bump 配自动迁移路径，不随 SemVer 走。
 
+## [Unreleased]
+
+### Added
+
+- **蜜罐 honeytokens**（gap A④）：`honeytokens` 表四类（api_key/account/file/endpoint）+ event-raw 全文比对 → first-touch 直通 critical 告警（不依赖规则命中、每蜜罐每日去重、kind→tactic 映射）；Agent 工具 3 个 + console 只读端点 + 独立"蜜罐"面板 Tab（schema v7）
+- **IOC 富集 fan-out**（gap A②）：`intel.enrichIoc` 本地优先→未命中按类型查询 AbuseIPDB（IP 信誉）/VirusTotal（IP/域名/hash 多引擎）并行；opt-in `intel.abuseipdb_api_key`/`intel.virustotal_api_key`；外呼走熔断器 + 1h TTL 缓存 + 审计留痕
+- **ATT&CK 覆盖漂移**（gap A⑥）：`attack_coverage_snapshots` 按日快照 + 近 30 天历史 + 与上一快照 diff（pct_delta/新增/丢失战术）；覆盖页"覆盖漂移"卡片
+- **规则级 FP 统计**（gap A⑦）：verdict 按规则聚合（样本 ≥3 才给率）→ `rule_health` + tuning fp_rate；覆盖页"规则健康"卡片（≥40% 红）
+- **预置内容扩充**（gap A③部分）：starter 剧本 2→4（凭据攻击响应/横向移动遏制）+ starter 窗口规则示例（5 分钟 5 次登录失败，FEAT-115 引擎能力示范）
+
 ## [0.2.1] - 2026-11-20
 
 ### Added

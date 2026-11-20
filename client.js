@@ -1064,7 +1064,7 @@ window.__ModuleLoader__.load({
           h('span', { style: { width: 8, height: 8, borderRadius: '50%', background: c, display: 'inline-block' } }), k)));
       const graphCard = h(Card, { title: `实体关系图（风险 Top 节点${d?.source ? ` · ${d.source}` : ''}）`, onRefresh: q.load },
         vis.length === 0
-          ? h('div', { className: 'dsh-aisoc-muted' }, '暂无实体图数据——加载演示数据 → aisoc_load_demo_data，或由 ingest 事件构建实体关联')
+          ? h('div', { className: 'dsh-aisoc-muted' }, '暂无实体图数据——产生告警后自动构建（同 incident 实体自动关联）；空环境可用 Agent 工具 aisoc_load_demo_data 一键体验')
           : h('div', null,
               h('svg', { width: 380, height: 380 }, [...svgEdges, ...svgNodes]),
               legend,
@@ -1194,9 +1194,13 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dsh-aisoc-rowtitle' }, `${SERVICE_ZH[s.key] ?? s.key} · ${svcMeta[s.key] ?? ''}`),
         h('span', { className: 'dsh-aisoc-rowmeta' },
           `${s.state === 'running' ? (s.reachable ? '健康' : '运行中·探测失败') : '未启动'} :${s.port}`)));
+      const circuitBadges = ((d && d.circuits) ?? []).filter((c) => c.state !== 'closed')
+        .map((c) => `${c.name}=${c.state === 'open' ? `OPEN(冷却${Math.round(c.cooldown_remaining_ms / 1000)}s)` : '半开探测'}`)
+        .join(' ｜ ');
       const infraCard = h(Card, { title: '外部基础设施（docker · FEAT-120）', onRefresh: qinf.load },
         inf && !inf.docker_available ? h('div', { className: 'dsh-aisoc-muted' }, 'docker 不可用——容器编排需要 Docker Desktop 运行') : null,
         h('div', { className: 'dsh-aisoc-rowlist' }, infraRows),
+        circuitBadges ? h('div', { className: 'dsh-aisoc-badge', style: { marginTop: 10, display: 'inline-block', background: 'rgba(249,115,22,.1)', color: '#fb923c', borderColor: 'rgba(249,115,22,.25)', fontSize: 11 } }, `⚡ 熔断中：${circuitBadges}——回退进程内引擎，冷却后自动恢复`) : null,
         h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
           `docker ${dash(inf && inf.docker_version)} ｜ 事件湖 ${inf && inf.lake_up ? '已就绪' : '未就绪'} ｜ 初始化 → aisoc_infra_up（需 aisoc.infra.enabled=true）｜ 停止 → aisoc_infra_down`));
 

@@ -8,6 +8,7 @@
 
 ### Added
 
+- **外部依赖熔断（FEAT-016 对齐）**：`lib/circuit.js` 零依赖三态熔断器——OpenSearch/Neo4j/ClickHouse lake/连接器四个接入点；不可达时 OPEN 零探测直接回退进程内引擎（根治每次调用白等连接超时）；SQL 业务错误不进熔断计数（只有网络/超时故障计）；连接器调度轮询熔断跳过、手动拉取为半开恢复入口；`health.circuits` + 运营页"⚡熔断中"徽标
 - **实体图数据生产者**：修复 entity_nodes/edges 无写入方导致的图 Tab 恒空——ueba 事件驱动（alert-detected→节点+风险、alert-fused→边）+ 装配时存量幂等补建；节点 kind 从事件 actor 推断；图 = 实体+风险+资产
 - **告警侧 ATT&CK 动态推断（FEAT-026 收口）**：规则未声明 mitre 时按事件行为特征推断战术/技术（`lib/attack.js` 信号表与 starter-rules 语义镜像），`alert.tactic_source=rule|inferred|unknown` 诚实标注；`SCHEMA_VERSION` 5→6 轻迁移；规则导入 tactic/technique 转为可选；MITRE 战术清单单点化；页面告警"推断"角标
 - **装配表驱动**：adapter 装配从 17 个 if 块重构为 `SERVICES` 元数据表循环（key/enabled 门控/mount 多实例/after 钩子）——新增 service 成本降为表尾一项

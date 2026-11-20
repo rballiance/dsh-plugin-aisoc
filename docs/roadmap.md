@@ -44,12 +44,50 @@
 
 - [ ] **npm publish**：tag/Release/tgz 已就绪（v0.2.1，2026-11-20）；**仅剩 registry 发布**——等你终端 npm login 后执行 npm publish（release.md §4 ③）
 - [x] **Node 20 engines 诚实化**（2026-11-20）：engines `>=20` → `>=22`（Node 20 已于 2026-04 EOL；test script glob 需 Node 21+，声明与真实要求一致）
-- [ ] GitHub Release 附件随下个 patch 版本同步（v0.2.1）
+- [x] **GitHub Release**（2026-11-20）：v0.2.1 定版 + tag + Release（tgz 附件）
 
 ## 5. 建议执行顺序
 
-1. P0 技术债三项（§3 前 3 条，约 20 分钟，性能保险 + 行为改善立现）
-2. 设置面板（§2 首项，最大体验缺口）
-3. SMTP 通道（§2 次项）
-4. 装配表驱动（加第 12 个服务之前）
-5. patch bump v0.2.1 + npm publish（发布链收口）
+1. P0 技术债三项（§3 前 3 条，约 20 分钟，性能保险 + 行为改善立现）——✅ 已完成
+2. 设置面板（§2 首项，最大体验缺口）——✅ 已完成
+3. SMTP 通道（§2 次项）——✅ 已完成
+4. 装配表驱动（加第 12 个服务之前）——✅ 已完成
+5. patch bump v0.2.1 + npm publish（发布链收口）——定版/tag/Release ✅，npm publish 待登录
+
+## 6. 原版 AiSOC-23.6.0 能力对照 / gap 分析（2026-11-20 全库盘点）
+
+> 基线：原版 20 个业务服务（compose 30+ 容器）、97 连接器、7408 检测规则（2966 可执行）、62 剧本、68 狩猎假设包、marketplace 7588 项。
+> 插件定位是本地嵌入式引擎——以下按"对单进程形态的适配性"过滤后的差距，**已对齐的不列**（检测引擎/关联/AI triage/UEBA/狩猎/剧本+审批/证据包/案件 SLA/KEV/报表导出/审计哈希链/事件湖·图·全文三服务/通知四级+签名 webhook/设置面板/ATT&CK 映射/演示数据）。
+
+### 6.1 A 类——引擎内可承载，价值高（候选 P1/P2）
+
+- [ ] **滑动窗口/序列检测规则**：原版 76 条窗口规则（73 计数聚合 + 3 有序序列）+ 6 个 Sigma correlation 多文档关联；插件规则是单事件匹配，**无时间窗口聚合语义**——"5 分钟内 10 次失败登录"这类检测目前靠 corr 事后聚簇近似。引擎级实质差距，进程内完全可做（事件流滑窗 + 规则声明 window/sequence 字段）
+- [ ] **IOC 富集 fan-out**：原版 enrichment 服务对接 16+ 源（VirusTotal/AbuseIPDB/GreyNoise/Shodan/IPinfo/URLScan + 商业）并发查询 + 缓存；插件 intel 只有 KEV + 本地库，**无外部富集**。opt-in 配置 API key（外呼走熔断器），triage/调查上下文质量直接受益
+- [ ] **预置内容包**：原版 62 生产剧本（25 种 step 类型）/ 68 狩猎假设包（indicators 多操作符 + 正负场景 eval 门禁）；插件引擎已支持但**预置内容近乎为零**——挑高价值场景适配为插件格式（勒索软件/云误配/钓鱼/内部风险/横向移动），机械工作
+- [ ] **蜜罐 honeytokens**：原版独立服务（蜜罐凭据管理 + first-touch 告警）；本地引擎形态下是轻量域（表 + 摄取比对 + 告警），独一份的高信噪比检测源
+- [ ] **报告定时生成 + 邮件投递**：原版定时 PDF/HTML 董事会报告（模板 + 异步 + 邮件投递）；插件 reports 只有按需导出，SMTP 已就绪——增量小（scheduler + HTML 渲染）
+- [ ] **ATT&CK 覆盖漂移时间序列**：原版 purple-team 服务（覆盖热力图按日快照 + drift-diff）；插件 coverage 是静态截面——加一张快照表 + 调度即可
+- [ ] **误报调优闭环**：原版 noise-tuning 页 + FP 反馈 → LLM 调参提案；插件有 rule.suppress 但无 FP 统计面（规则级误报率、抑制趋势）
+
+### 6.2 B 类——外部生态对接，opt-in（有真实集成需求再做）
+
+- [ ] **ChatOps 审批卡**（Slack/Teams）：剧本审批出站到 IM 卡片（HMAC 签名按钮，ack/deny/escalate 三选项 + 超时自动升级）——签名 webhook 已有基础，差入站回调路由
+- [ ] **工单系统对接**（Jira/ServiceNow/PagerDuty）：本地工单台账已有，外部工单镜像推送（playbook create_ticket 动词出站）
+- [ ] **情报互操作**（TAXII server / MISP 推送）：IOC 出站共享协议
+- [ ] **SIEM 回写**（create_notable_event）：调查结论回推上游 SIEM
+
+### 6.3 C 类——不适配本地引擎形态，明确不做（记录避免反复讨论）
+
+- 微服务拆分/Kafka 脊柱/Ollama 本地模型容器（triage 走宿主 LLM 通道，语义已对齐）
+- 多租户 MSSP / SSO·SCIM·MFA 企业认证 / HA 部署（宿主平台职责）
+- osquery TLS 端点管理面 / EASM 主动扫描 / 移动 App（超插件边界）
+- 97 连接器矩阵 / 联邦搜索 SPL·KQL·ES|QL 翻译（外部 SIEM 凭据体系，本地引擎无意义）
+- marketplace 分发体系 / mesh 社区情报 / eval·benchmark 工程化（生态级，非插件级）
+
+### 6.4 建议节奏
+
+1. **滑动窗口规则**（A 首项，引擎能力补齐，1-2 天含测试）
+2. **预置剧本/狩猎包**（内容适配，量大但零风险，可分批）
+3. **IOC 富集**（opt-in，一次一个源：AbuseIPDB 免费 → VirusTotal → GreyNoise）
+4. **蜜罐**（独立域半天）
+5. B 类按真实集成需求触发，不预做

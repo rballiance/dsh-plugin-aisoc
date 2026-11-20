@@ -706,8 +706,9 @@ window.__ModuleLoader__.load({
         ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginBottom: 10 } },
             `${items.length} 条规则 · 窗口状态 ${q.data.window_state ?? 0} 组 · AISOC 语言徽标（内置声明式规则）`)
         : null;
-      // 试运行结果：指标行（预计告警多 → 噪声提示）+ 窗口备注 + 命中样本 + 来源分布（拆块渲染，层级浅）
-      const dryMetrics = h('div', { className: 'dsh-aisoc-metrics' },
+      // 试运行结果块（**条件求值**：封装为函数，仅在 dryResult 守卫内调用——
+      // 此前为无条件 const，dr=null 时 dr.scanned 抛 TypeError 崩掉整页，靠 ErrorBoundary 才暴露）
+      const dryMetricsBlock = () => h('div', { className: 'dsh-aisoc-metrics' },
         [['扫描事件', dr.scanned], ['条件命中', dr.matched], ['预计新告警', dr.would_alert]].map(([label, n]) => {
           const color = dr.would_alert >= 100 ? '#ef4444' : dr.would_alert >= 20 ? '#f97316' : undefined;
           return h('div', { key: label, className: 'dsh-aisoc-metric', style: { padding: '8px 12px' } },
@@ -716,7 +717,7 @@ window.__ModuleLoader__.load({
         }),
         dr.would_alert >= 20 ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 6, flexBasis: '100%' } },
           '预计告警偏多——考虑收紧 match 条件或加 window 聚合，避免上线即噪声') : null);
-      const drySamples = dr.samples && dr.samples.length ? h('div', { style: { marginTop: 10 } },
+      const drySamplesBlock = () => dr.samples && dr.samples.length ? h('div', { style: { marginTop: 10 } },
         sectionHead(`命中样本（前 ${dr.samples.length}）`),
         h('div', { className: 'dsh-aisoc-rowlist' }, dr.samples.slice(0, 10).map((s, i) =>
           h('div', { key: i, className: 'dsh-aisoc-row', style: { cursor: 'default' } },
@@ -725,7 +726,7 @@ window.__ModuleLoader__.load({
               h('div', { style: { fontSize: 12.5 } }, dash(s.action)),
               h('div', { className: 'dsh-aisoc-rowmeta dsh-aisoc-mono', style: { fontSize: 11 } }, dash(s.entity))),
             h('span', { className: 'dsh-aisoc-pill' }, SEV_ZH[s.severity] ?? dash(s.severity)))))) : null;
-      const drySources = dr.by_source && dr.by_source.length ? h('div', { style: { marginTop: 10 } },
+      const drySourcesBlock = () => dr.by_source && dr.by_source.length ? h('div', { style: { marginTop: 10 } },
         sectionHead('来源分布'),
         h('div', { className: 'dsh-aisoc-rowlist' }, dr.by_source.map((x) =>
           h('div', { key: x.source, style: { marginBottom: 6 } },
@@ -735,11 +736,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-aisoc-bartrack' },
               h('div', { className: 'dsh-aisoc-barfill', style: { width: `${Math.round((x.count / dr.by_source[0].count) * 100)}%` } })))))) : null;
       const dryResult = !dr || dr.err ? null : h('div', { style: { marginTop: 10 } },
-        dryMetrics,
+        dryMetricsBlock(),
         dr.note ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 6 } }, dr.note) : null,
         dr.dedup_note ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 11, marginTop: 4 } }, dr.dedup_note) : null,
-        drySamples,
-        drySources);
+        drySamplesBlock(),
+        drySourcesBlock());
       const dryCard = h(Card, { title: '规则试运行（dry-run——不落告警，上线前评估噪声）' },
         h('textarea', {
           className: 'dsh-aisoc-pre', value: draft, rows: 6,

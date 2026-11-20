@@ -37,7 +37,9 @@ test('client.js：全部内置 Tab 初始渲染不抛错', async () => {
     locale: { bind: () => (k) => k, register: () => {} },
     effect: () => {},
     slots: {
+      // 只捕获 main slot（sidebar.panellist 的 PanelIcon 会覆盖 PanelComp——曾致冒烟渲染假阳性）
       inject: (name, fn) => {
+        if (name !== 'main') return;
         const reg = fn();
         reg.component && (PanelComp = reg.component);
       },
@@ -45,6 +47,7 @@ test('client.js：全部内置 Tab 初始渲染不抛错', async () => {
     },
   });
   assert.ok(typeof PanelComp === 'function', 'AisocPanel 未注册');
+  assert.ok(PanelComp.name === 'AisocPanel', `捕获到的是 ${PanelComp.name} 而非 AisocPanel`);
 
   const props = { t: (k) => k, api: {} };
   const TAB_IDS = ['overview', 'queue', 'alerts', 'cases', 'coverage', 'rules', 'playbooks',
@@ -81,10 +84,12 @@ test('client.js：rules Tab 数据到达后的渲染分支不抛错', async () =
   const createElement = (type, props, ...children) => ({ type, props: props ?? {}, children });
   const ReactStub = {
     createElement,
+    // scripted[i] === undefined 表示"未指定，回落组件初始值"——避免把 undefined 注入 draft/drBusy 等无关位
     useState: (init) => {
       const i = hookValues.length;
       hookValues.push(init);
-      return [i < scripted.length ? scripted[i] : init, () => {}];
+      const v = i < scripted.length && scripted[i] !== undefined ? scripted[i] : init;
+      return [v, () => {}];
     },
     useEffect: () => {},
     useCallback: (fn) => fn,
@@ -96,7 +101,11 @@ test('client.js：rules Tab 数据到达后的渲染分支不抛错', async () =
     locale: { bind: () => (k) => k, register: () => {} },
     effect: () => {},
     slots: {
-      inject: (name, fn) => { const reg = fn(); reg.component && (PanelComp = reg.component); },
+      inject: (name, fn) => {
+        if (name !== 'main') return;
+        const reg = fn();
+        reg.component && (PanelComp = reg.component);
+      },
       register: (_meta, Comp) => { PanelComp = Comp; return { component: Comp }; },
     },
   });

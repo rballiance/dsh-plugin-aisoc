@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **检测目录页空白（用户报告）**：RulesTab 试运行结果块为无条件 const 求值，`dr=null`（未跑过试运行）时 `dr.scanned` 抛 TypeError 崩掉整页——改为条件求值（守卫内调用）；同时 Panel 新增 TabBoundary（ErrorBoundary），任何 Tab 崩溃显示具体错误 + 重试而非空白
+- **UI 冒烟假阴性**：stub 的 `inject` 被调用两次（main + sidebar），第二次用 PanelIcon 覆盖了 PanelComp——冒烟从未真正渲染过 AisocPanel；限定只捕获 main slot 并断言组件名
+
 ### Added
 
 - **分诊案例记忆**（FEAT-126）：`similarVerdicts` 轻量匹配（同规则 +2 / 同实体 +1 加权排序，不上 embedding）——同规则/同实体历史判决分布注入 triage 与 investigate 的 LLM payload（紧凑形态省 token），分诊一致性从事后 FP 统计真正反馈到事前判决；历史是参考不是结论，判决仍走 grounding 门。Agent 工具 `aisoc_similar_verdicts`（查询 + NOT_FOUND）

@@ -44,6 +44,14 @@ test('确定性分诊：critical → tp / high → needs_human，判决路径标
     assert.equal(run.status, 'completed')
     assert.ok(aisoc.ledger.events(run.id).length >= 1)
 
+    // 审计链留痕：判决结果进防篡改 audit_log，且链完整
+    const audited = aisoc.db.all('audit_log').filter((r) => r.action === 'triage.execute')
+    assert.equal(audited.length, 1)
+    assert.equal(audited[0].changes.verdict, 'tp')
+    assert.equal(audited[0].changes.path, 'deterministic')
+    assert.equal(audited[0].changes.run_id, out.runId)
+    assert.equal(aisoc.db.verifyAuditChain().ok, true)
+
     // 重复分诊去重
     const again = await aisoc.triage.triageAlert(alert.id, { trigger: 'manual' })
     assert.equal(again.deduped, true)
@@ -108,6 +116,17 @@ test('多步调查：证据收集 → 关联 → 结论，台账步骤完整', a
     assert.equal(run.kind, 'investigation')
     const kinds = aisoc.ledger.events(run.id).map((e) => e.kind)
     assert.deepEqual(kinds, ['collect-evidence', 'correlate', 'conclude'])
+
+    // 调查完成进审计链（report 全文 + run 指针），台账 conclude 步骤记录完整输入 payload
+    const audited = aisoc.db.all('audit_log').filter((r) => r.action === 'triage.investigate')
+    assert.equal(audited.length, 1)
+    assert.equal(audited[0].resource_id, alert.id)
+    assert.equal(audited[0].changes.run_id, out.runId)
+    assert.ok(typeof audited[0].changes.report === 'string' && audited[0].changes.report.length > 0)
+    const concludeStep = aisoc.ledger.events(run.id).find((e) => e.kind === 'conclude')
+    assert.ok(concludeStep.payload.input.payload, 'conclude 台账步骤记录完整输入 payload')
+    assert.ok(Array.isArray(concludeStep.payload.input.payload.events))
+    assert.equal(aisoc.db.verifyAuditChain().ok, true)
   } finally {
     rmSafe(dir)
   }

@@ -90,6 +90,16 @@ test('triage 注入：past_verdicts 进 LLM payload（判决仍走 grounding 门
     const out = await aisoc.triage.triageAlert(cur.id, { trigger: 'manual' })
     assert.equal(out.path, 'llm')
     assert.equal(out.verdict, 'fp')
+
+    // 审计链 + 台账：判决进 audit_log；llm-call 步骤记录完整输入（含 past_verdicts）
+    const audited = aisoc.db.all('audit_log').filter((r) => r.action === 'triage.execute')
+    assert.equal(audited.length, 1)
+    assert.equal(audited[0].changes.verdict, 'fp')
+    assert.equal(audited[0].changes.trigger, 'manual')
+    assert.equal(aisoc.db.verifyAuditChain().ok, true)
+    const llmStep = aisoc.ledger.events(out.runId).find((e) => e.kind === 'llm-call')
+    assert.equal(llmStep.payload.input.payload.past_verdicts.verdict_dist.fp, 1, '台账输入含案例记忆')
+    assert.ok(Array.isArray(llmStep.payload.input.payload.related_events))
     assert.ok(captured, 'stub 捕获到 complete 调用')
     assert.ok(!('total' in captured.past_verdicts), 'prompt 形态无 total 字段（紧凑）')
     assert.equal(captured.past_verdicts.verdict_dist.fp, 1)

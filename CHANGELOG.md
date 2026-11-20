@@ -13,6 +13,7 @@
 
 ### Added
 
+- **AI 分诊审计留痕**：判决/调查完成写进防篡改审计链（`triage.execute` / `triage.investigate`——verdict/置信度/判决路径/触发方式/报告全文 + 台账 run 指针，预算超限路径同样留痕）；台账 `llm-call`/`conclude` 步骤的 input 补全为**完整 prompt 输入**（证据 + 案例记忆）——AI「当时看到什么、答了什么」可复现。审计页可查、哈希链可验
 - **分诊案例记忆**（FEAT-126）：`similarVerdicts` 轻量匹配（同规则 +2 / 同实体 +1 加权排序，不上 embedding）——同规则/同实体历史判决分布注入 triage 与 investigate 的 LLM payload（紧凑形态省 token），分诊一致性从事后 FP 统计真正反馈到事前判决；历史是参考不是结论，判决仍走 grounding 门。Agent 工具 `aisoc_similar_verdicts`（查询 + NOT_FOUND）
 - **规则试运行 dry-run**（FEAT-125）：草稿规则对近 N 小时事件流回放（1h–720h 窗口），报告扫描/条件命中/预计新告警（按线上去重语义合并）+ 命中样本 + 来源分布——不落告警、不写 window_state、不进规则库；窗口规则内存模拟聚合语义；试运行进审计（`rule.dry_run`）。Agent 工具 `aisoc_dry_run_rule` + 面板规则页「试运行」卡（Ctrl+Enter 执行、预计告警 ≥20/≥100 分级噪声提示）
 - **响应动作解除闭环**：新增恢复性动词 `unisolate_host`/`unblock_ip`/`reenable_account`/`release_file`（write 级，受 autonomy 开关/审批门管控）——与执行动词一一配对，审计链可证「执行 → 已解除」；`aisoc_execute_action` 描述同步

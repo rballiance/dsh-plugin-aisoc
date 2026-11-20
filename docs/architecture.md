@@ -405,7 +405,7 @@ DoD 增补第 9 条：**引擎/Service 行为变更必须带 fixture 回放（�
 
 ## 14. 业务流程图（2026-11-15 代码核对修正版）
 
-> 修正记录：① 补齐案件创建路径（此前 cases 表无程序化入口）——corr.createCase 统一入口，triage needs_human 自动立案（cases.auto_create 默认开）+ 工具/HTTP/页面手动立案，同告警去重；② 事件总线为订阅式而非顺序管道；③ playbook 自动触发为三重门控（auto && tenant_enabled && tactic 匹配+auto_trigger）；④ 端点计数：34 = 25 只读 + 9 写（ingest 另路由带 token 门）。
+> 修正记录：① 补齐案件创建路径（此前 cases 表无程序化入口）——corr.createCase 统一入口，triage needs_human 自动立案（cases.auto_create 默认开）+ 工具/HTTP/页面手动立案，同告警去重；② 事件总线为订阅式而非顺序管道；③ playbook 自动触发为三重门控（auto && tenant_enabled && tactic 匹配+auto_trigger）；④ 端点计数：38 = 26 只读 + 12 写（2026-11-20 复核；ingest 另路由带 token 门）。
 
 ### 14.1 核心检测响应链路（订阅式总线）
 

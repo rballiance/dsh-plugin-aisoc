@@ -157,6 +157,16 @@ window.__ModuleLoader__.load({
 .dsh-aisoc-cardbody::-webkit-scrollbar,.dsh-aisoc-pre::-webkit-scrollbar{width:8px;height:8px}
 .dsh-aisoc-cardbody::-webkit-scrollbar-thumb,.dsh-aisoc-pre::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);border-radius:4px}
 .dsh-aisoc-cardbody::-webkit-scrollbar-track,.dsh-aisoc-pre::-webkit-scrollbar-track{background:transparent}
+.dsh-aisoc-spinner{display:inline-block;width:14px;height:14px;border:2px solid color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);border-top-color:var(--dsw-alias-label-secondary);border-radius:50%;animation:aisoc-spin .8s linear infinite;vertical-align:-2px;margin-right:7px;flex:none}
+@keyframes aisoc-spin{to{transform:rotate(360deg)}}
+.dsh-aisoc-row:focus-visible,.dsh-aisoc-slider:focus-visible,.dsh-aisoc-countcard:focus-visible,.dsh-aisoc-tab:focus-visible,.dsh-aisoc-utab:focus-visible{outline:2px solid color-mix(in srgb,${BRAND} 45%,transparent);outline-offset:1px;border-radius:4px}
+.dsh-aisoc-button:disabled,.dsh-aisoc-button[aria-disabled=true]{opacity:.45;cursor:not-allowed;transform:none;background:transparent}
+.dsh-aisoc-tabsep{width:1px;align-self:stretch;background:var(--dsw-alias-border-l1);margin:6px 5px;flex:none}
+.dsh-aisoc-toast{position:fixed;top:14px;right:16px;z-index:99999;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:12.5px;font-family:Inter,system-ui,-apple-system,sans-serif;color:#fff;box-shadow:0 4px 16px rgb(0 0 0 / .18);animation:aisoc-toast-in .18s ease;max-width:420px}
+.dsh-aisoc-toast[data-kind=ok]{background:#15803d}
+.dsh-aisoc-toast[data-kind=err]{background:#dc2626}
+@keyframes aisoc-toast-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.dsh-aisoc-toast{animation:none}.dsh-aisoc-live .dot,.dsh-aisoc-pill .dot[data-pulse=true],.dsh-aisoc-stepdot[data-st=run]{animation:none}}
 @media(max-width:767px){.dsh-aisoc-inner{padding:16px 14px 24px}}
 `;
 
@@ -170,15 +180,31 @@ window.__ModuleLoader__.load({
       return res.json();
     }
 
-    /** 写操作助手：确认 → 同源调用写端点 → 失败提示 → 完成回调（刷新列表） */
-    function mutate(endpoint, payload, { confirmText, then } = {}) {
+    let toastTimer = null;
+    /** 轻量反馈 Toast（role=status，3.2s 自动消失）——替代原生 alert，避免打断流 */
+    function showToast(msg, kind) {
+      const old = document.querySelector('.dsh-aisoc-toast');
+      if (old) old.remove();
+      if (toastTimer) clearTimeout(toastTimer);
+      const el = document.createElement('div');
+      el.className = 'dsh-aisoc-toast';
+      el.dataset.kind = kind ?? 'ok';
+      el.setAttribute('role', 'status');
+      el.textContent = (kind === 'err' ? '✗ ' : '✓ ') + msg;
+      document.body.appendChild(el);
+      toastTimer = setTimeout(() => { el.remove(); toastTimer = null; }, 3200);
+    }
+
+    /** 写操作助手：确认 → 同源调用写端点 → Toast 反馈 → 完成回调（刷新列表） */
+    function mutate(endpoint, payload, { confirmText, then, success } = {}) {
       if (confirmText && !window.confirm(confirmText)) return;
       callApi(endpoint, payload)
         .then((r) => {
-          if (!r.ok) window.alert(`操作失败：${r.error?.message ?? '未知错误'}`);
+          if (r.ok) showToast(success ?? '操作已完成');
+          else showToast(`操作失败：${r.error?.message ?? '未知错误'}`, 'err');
           if (then) then();
         })
-        .catch(() => window.alert('操作失败：网络错误'));
+        .catch(() => showToast('操作失败：网络错误', 'err'));
     }
 
     /** 懒加载端点 hook */
@@ -268,14 +294,17 @@ window.__ModuleLoader__.load({
         props.title,
         h('span', { className: 'dsh-aisoc-spacer' }),
         props.extra ?? null,
-        props.onRefresh ? h('button', { type: 'button', className: 'dsh-aisoc-button', onClick: props.onRefresh, title: '刷新' }, '⟳') : null));
+        props.onRefresh ? h('button', { type: 'button', className: 'dsh-aisoc-button', onClick: props.onRefresh, title: '刷新', 'aria-label': '刷新' }, '⟳') : null));
       kids.push(h('div', { className: 'dsh-aisoc-cardbody' }, props.children ?? null));
       return h('div', { className: 'dsh-aisoc-card' }, kids);
     }
 
     function ErrorOrEmpty(props) {
-      if (props.err) return h('div', { className: 'dsh-aisoc-error' }, `⚠ ${props.err}`);
-      if (props.loading) return h('div', { className: 'dsh-aisoc-muted' }, props.t('panel.loading'));
+      if (props.err) return h('div', { className: 'dsh-aisoc-error', style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+        h('span', null, `⚠ ${props.err}`),
+        props.retry ? h('button', { type: 'button', className: 'dsh-aisoc-button', onClick: props.retry }, '重试') : null);
+      if (props.loading) return h('div', { className: 'dsh-aisoc-muted', style: { display: 'flex', alignItems: 'center' } },
+        h('span', { className: 'dsh-aisoc-spinner', 'aria-hidden': 'true' }), props.t('panel.loading'));
       if (props.empty) {
         return props.guide
           ? h('div', { className: 'dsh-aisoc-guide' }, `💡 ${props.t('panel.guide')}`)
@@ -284,9 +313,22 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+    /** 键盘激活（role=button/switch 的 Enter/Space 语义） */
+    const keyActivate = (fn) => (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); }
+    };
+    /** 可点击行/卡的可访问 props：键盘可达 + 语义 role（视觉不变） */
+    function rowButton(onClick) {
+      return { role: 'button', tabIndex: 0, onClick, onKeyDown: keyActivate(onClick) };
+    }
+    /** 真开关（有 onClick）的可访问 props；只读状态指示请用 aria-hidden */
+    function switchProps(on, onToggle) {
+      return { role: 'switch', tabIndex: 0, 'aria-checked': !!on, onClick: onToggle, onKeyDown: keyActivate(onToggle) };
+    }
+
     function metricCard(num, label, numColor) {
       return h('div', { className: 'dsh-aisoc-metric' },
-        h('div', { className: 'dsh-aisoc-num', style: numColor ? { color: numColor, fontSize: numColor ? undefined : 26 } : undefined }, String(num)),
+        h('div', { className: 'dsh-aisoc-num', style: numColor ? { color: numColor } : undefined }, String(num)),
         h('div', { className: 'dsh-aisoc-mlabel' }, label));
     }
 
@@ -398,7 +440,7 @@ window.__ModuleLoader__.load({
       const bottomRow = h('div', { className: 'dsh-aisoc-grid2' }, tacticCard, liveCard);
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.data, guide: (c.alerts ?? 0) === 0 }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.data, guide: (c.alerts ?? 0) === 0 }),
         q.data ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           kpiCards, chain, chartsRow, insightRow,
           h('div', { className: 'dsh-aisoc-grid2' }, topRulesCard, topEntitiesCard),
@@ -425,7 +467,8 @@ window.__ModuleLoader__.load({
 
       const rows = items.map((a) => h('div', {
         key: a.id, className: 'dsh-aisoc-row', 'data-selected': a.id === selId || undefined,
-        onClick: () => setSelId(a.id === selId ? null : a.id),
+        'aria-label': `告警 ${dash(a.title)}`,
+        ...rowButton(() => setSelId(a.id === selId ? null : a.id)),
       },
         h('span', { style: { width: 9, height: 9, borderRadius: '50%', background: SEV_COLORS[a.severity] ?? '#6b7280', flex: 'none' } }),
         h('span', { className: 'dsh-aisoc-rowtitle' }, dash(a.title)),
@@ -489,7 +532,7 @@ window.__ModuleLoader__.load({
 
       return h('div', null,
         statCards,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && items.length === 0, guide: scope === 'open' }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && items.length === 0, guide: scope === 'open' }),
         h('div', { className: 'dsh-aisoc-grid2' }, listCard, rail));
     }
 
@@ -559,12 +602,13 @@ window.__ModuleLoader__.load({
         }
         return h('div', {
           key: cs.id, className: 'dsh-aisoc-casecard', style: { cursor: 'pointer' },
-          onClick: () => setOpenId(openId === cs.id ? null : cs.id),
+          'aria-label': `案件 ${dash(cs.title)}`,
+          ...rowButton(() => setOpenId(openId === cs.id ? null : cs.id)),
         }, kids);
       });
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && all.length === 0, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && all.length === 0, guide: true }),
         countCards,
         h('div', { className: 'dsh-aisoc-casegrid' }, cards),
         shown.length > 0 ? h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
@@ -581,7 +625,8 @@ window.__ModuleLoader__.load({
       for (const r of items) {
         rows.push(h('div', {
           key: r.id, className: 'dsh-aisoc-row', 'data-selected': openId === r.id || undefined,
-          onClick: () => setOpenId(openId === r.id ? null : r.id),
+          'aria-label': `规则 ${dash(r.name)}`,
+          ...rowButton(() => setOpenId(openId === r.id ? null : r.id)),
         },
           langBadge('AISOC'),
           sevBadge(r.severity),
@@ -592,13 +637,13 @@ window.__ModuleLoader__.load({
           h('span', {
             className: 'dsh-aisoc-slider', 'data-on': r.enabled !== false || undefined,
             title: r.enabled === false ? '点击启用规则' : '点击停用规则（必填原因，进审计链）',
-            onClick: (e) => {
+            ...switchProps(r.enabled !== false, (e) => {
               e.stopPropagation();
               const enabling = r.enabled === false;
               const reason = window.prompt(enabling ? `启用规则 ${r.id} 的原因（可留空）：` : `停用规则 ${r.id} 的原因（必填）：`);
               if (enabling ? reason === null : !reason) return;
               mutate('rule_toggle', { id: r.id, enabled: enabling, reason: reason || undefined }, { then: q.load });
-            },
+            }),
           })));
         if (openId === r.id) {
           rows.push(h('div', { key: `${r.id}:detail`, style: { margin: '0 -16px', padding: '6px 16px 12px 30px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)' } },
@@ -622,7 +667,7 @@ window.__ModuleLoader__.load({
             `${items.length} 条规则 · 窗口状态 ${q.data.window_state ?? 0} 组 · AISOC 语言徽标（内置声明式规则）`)
         : null;
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && items.length === 0, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && items.length === 0, guide: true }),
         summary,
         h(Card, { title: '检测目录', onRefresh: q.load }, h('div', { className: 'dsh-aisoc-rowlist' }, rows)),
         h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } },
@@ -666,9 +711,10 @@ window.__ModuleLoader__.load({
       for (const p of pbs) {
         pbRows.push(h('div', {
           key: p.id, className: 'dsh-aisoc-row', 'data-selected': openPb === p.id || undefined,
-          onClick: () => setOpenPb(openPb === p.id ? null : p.id),
+          'aria-label': `Playbook ${dash(p.name)}`,
+          ...rowButton(() => setOpenPb(openPb === p.id ? null : p.id)),
         },
-          h('span', { className: 'dsh-aisoc-slider', 'data-on': p.enabled !== false || undefined }),
+          h('span', { className: 'dsh-aisoc-slider', 'data-on': p.enabled !== false || undefined, 'aria-hidden': 'true' }),
           h('div', { style: { flex: 1, minWidth: 0 } },
             h('div', { style: { fontSize: 13, fontWeight: 500 } }, dash(p.name)),
             h('div', { className: 'dsh-aisoc-rowmeta' }, `${dash(p.id)} · ${Array.isArray(p.steps) ? `${p.steps.length} 个步骤` : dash(p.steps)}`)),
@@ -719,7 +765,7 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'dsh-aisoc-utab', 'data-active': sub === 'aps' || undefined, onClick: () => setSub('aps') }, `待审批 (${aps.length})`));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && pbs.length === 0 && runs.length === 0, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && pbs.length === 0 && runs.length === 0, guide: true }),
         tabs,
         sub === 'pbs' ? pbCard : null,
         sub === 'runs' ? runCard : null,
@@ -752,7 +798,7 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dsh-aisoc-mono', style: { fontSize: 12, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, dash(x.ioc_value)),
         h('span', { className: 'dsh-aisoc-rowmeta' }, `${dash(x.source)} · 置信 ${dash(x.confidence)}`),
         h('button', {
-          type: 'button', className: 'dsh-aisoc-button', title: '从情报库删除',
+          type: 'button', className: 'dsh-aisoc-button', title: '从情报库删除', 'aria-label': '删除该 IOC',
           onClick: () => {
             if (!window.confirm(`删除 IOC ${x.ioc_value}？删除记录进审计链`)) return;
             callApi('ioc_delete', { value: x.ioc_value }).then(q.load);
@@ -762,7 +808,7 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'flex', gap: 8, marginBottom: 8 } },
           h('input', {
             value: sq, placeholder: 'IP / 域名 / CVE / 组织名前缀…',
-            onChange: (e) => setSq(e.target.value),
+            'aria-label': '情报检索', onChange: (e) => setSq(e.target.value),
             onKeyDown: (e) => { if (e.key === 'Enter') runSearch(); },
             style: { flex: 1, padding: '6px 10px', fontSize: 13 },
           }),
@@ -798,7 +844,7 @@ window.__ModuleLoader__.load({
         if (Number.isFinite(conf)) kids.push(h('span', { className: 'dsh-aisoc-mono', style: { color: confColor ?? 'var(--dsw-alias-label-secondary)' } }, `${conf}%`));
         kids.push(sevBadge(x.severity));
         kids.push(h('button', {
-          type: 'button', className: 'dsh-aisoc-button', title: '从情报库删除（进审计链）',
+          type: 'button', className: 'dsh-aisoc-button', title: '从情报库删除（进审计链）', 'aria-label': '删除该 IOC',
           onClick: () => mutate('ioc_delete', { value: x.value }, { confirmText: `删除 IOC ${x.value}？`, then: q.load }),
         }, '×'));
         return h('div', { key: x.id ?? x.value, style: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 -16px', padding: '8px 16px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)' } }, kids);
@@ -838,7 +884,7 @@ window.__ModuleLoader__.load({
         huntRows.length === 0 ? h('div', { className: 'dsh-aisoc-muted' }, t('panel.empty')) : h('div', { className: 'dsh-aisoc-rowlist' }, huntRows));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && iocs.length === 0 && feeds.length === 0, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && iocs.length === 0 && feeds.length === 0, guide: true }),
         statCards,
         searchCard,
         h('div', { className: 'dsh-aisoc-grid2' }, iocCard, feedCard),
@@ -881,7 +927,7 @@ window.__ModuleLoader__.load({
           '部署/停用/删除 → aisoc_upsert_honeytoken / aisoc_delete_honeytoken（写操作走 Agent，审计留痕）｜ 触碰告警在告警队列中标注 rule HT-TOUCH'));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && list.length === 0, guide: false }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && list.length === 0, guide: false }),
         q.data ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } }, statCards, listCard) : null);
     }
 
@@ -971,7 +1017,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-aisoc-muted', style: { fontSize: 12, marginTop: 10 } }, 'ACK 后时钟归零；AI 分诊 → aisoc_triage_alert'));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           statCards,
           h('div', { className: 'dsh-aisoc-grid2' }, alertCard,
@@ -1009,7 +1055,7 @@ window.__ModuleLoader__.load({
           `未覆盖：${d.uncovered.join(' / ')}${(d.other_tactics ?? []).length ? ` ｜ 额外战术：${d.other_tactics.join(' / ')}` : ''}`) : null);
 
       const tuningRows = ((d && d.tuning) ?? []).map((r) => h('div', { key: r.id, style: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 -16px', padding: '8px 16px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)' } },
-        h('span', { className: 'dsh-aisoc-slider', 'data-on': r.enabled || undefined }),
+        h('span', { className: 'dsh-aisoc-slider', 'data-on': r.enabled || undefined, 'aria-hidden': 'true' }),
         h('div', { style: { flex: 1, minWidth: 0 } },
           h('div', { style: { fontSize: 13 } }, dash(r.name)),
           h('div', { className: 'dsh-aisoc-rowmeta' },
@@ -1060,7 +1106,7 @@ window.__ModuleLoader__.load({
           'FP 率 ≥40% 建议降级/抑制（aisoc_suppress_rule）或收紧规则条件'));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           covStatCards,
           h('div', { className: 'dsh-aisoc-grid2' }, matrixCard, tuningCard),
@@ -1163,7 +1209,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-aisoc-mlabel' }, label))));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           statCards,
           h('div', { className: 'dsh-aisoc-grid2' }, graphCard,
@@ -1276,7 +1322,7 @@ window.__ModuleLoader__.load({
           `docker ${dash(inf && inf.docker_version)} ｜ 事件湖 ${inf && inf.lake_up ? '已就绪' : '未就绪'} ｜ 初始化 → aisoc_infra_up（需 aisoc.infra.enabled=true）｜ 停止 → aisoc_infra_down`));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           statCards,
           h('div', { className: 'dsh-aisoc-grid2' }, funnelCard, svcCard),
@@ -1315,7 +1361,7 @@ window.__ModuleLoader__.load({
       const listCard = h(Card, { title: `审计条目（最近 ${items.length}）` },
         rows.length === 0 ? h('div', { className: 'dsh-aisoc-muted' }, t('panel.empty')) : h('div', { className: 'dsh-aisoc-rowlist' }, rows));
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && !d, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && !d, guide: true }),
         d ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } }, chainCard, listCard) : null);
     }
 
@@ -1339,7 +1385,7 @@ window.__ModuleLoader__.load({
         c.tools && c.tools.length ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
           c.tools.map((tool) => h('span', { key: tool, className: 'dsh-aisoc-mono dsh-aisoc-badge', style: { fontSize: 11 } }, tool))) : null));
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: !q.err && !q.loading && frameworks.length === 0, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: !q.err && !q.loading && frameworks.length === 0, guide: true }),
         fwTabs,
         h(Card, { title: cur ? `${cur.name} · 控制项映射` : '控制项映射' },
           h('div', { className: 'dsh-aisoc-rowlist' }, rows),
@@ -1372,7 +1418,9 @@ window.__ModuleLoader__.load({
         h('textarea', {
           className: 'dsh-aisoc-pre', value: sql, rows: 5,
           style: { width: '100%', resize: 'vertical', marginBottom: 8 },
+          'aria-label': 'SQL 查询（Ctrl+Enter 执行）',
           onChange: (e) => setSql(e.target.value),
+          onKeyDown: (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } },
           spellCheck: false,
         }),
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
@@ -1389,9 +1437,9 @@ window.__ModuleLoader__.load({
             (res.rows ?? []).length === 0 ? h('div', { className: 'dsh-aisoc-muted' }, '0 行——湖里还没有事件（摄取后自动镜像写入 raw_events）') :
               h('div', { style: { overflowX: 'auto' } },
                 h('table', { style: { borderCollapse: 'collapse', fontSize: 12, width: '100%' } },
-                  h('thead', null, h('tr', null, cols.map((c) => h('th', { key: c.name, className: 'dsh-aisoc-mono', style: { textAlign: 'left', padding: '6px 10px', borderBottom: '2px solid var(--dsw-alias-border-l1)', whiteSpace: 'nowrap' } }, `${c.name} ${c.type ? `(${c.type})` : ''}`)))),
+                  h('thead', null, h('tr', null, cols.map((c) => h('th', { key: c.name, scope: 'col', className: 'dsh-aisoc-mono', style: { textAlign: 'left', padding: '6px 10px', borderBottom: '2px solid var(--dsw-alias-border-l1)', whiteSpace: 'nowrap' } }, `${c.name} ${c.type ? `(${c.type})` : ''}`)))),
                   h('tbody', null, res.rows.slice(0, 100).map((row, i) => h('tr', { key: i },
-                    cols.map((c) => h('td', { key: c.name, className: 'dsh-aisoc-mono', style: { padding: '5px 10px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, dash(row[c.name])))))))));
+                    cols.map((c) => h('td', { key: c.name, className: 'dsh-aisoc-mono', title: dash(row[c.name]), style: { padding: '5px 10px', borderBottom: '1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent)', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, dash(row[c.name])))))))));
 
       const tableRows = ((schema && schema.tables) ?? []).map((name) => h('div', { key: name, className: 'dsh-aisoc-row', style: { cursor: 'default' } },
         h('span', { className: 'dsh-aisoc-mono', style: { fontSize: 12 } }, `aisoc.${name}`),
@@ -1406,7 +1454,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-aisoc-rowlist' }, colRows)) : null);
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: qi.err, loading: qi.loading, t, empty: false, guide: true }),
+        h(ErrorOrEmpty, { err: qi.err, loading: qi.loading, retry: qi.load, t, empty: false, guide: true }),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 16 } },
           editorCard,
           h('div', { className: 'dsh-aisoc-grid2' }, schemaCard, resultCard)));
@@ -1443,6 +1491,13 @@ window.__ModuleLoader__.load({
       };
       const dirty = Object.keys(draft).length > 0;
 
+      // 保存结果 6s 后自动消失，避免残留误导
+      useEffect(() => {
+        if (!result) return undefined;
+        const id = setTimeout(() => setResult(null), 6000);
+        return () => clearTimeout(id);
+      }, [result]);
+
       const save = () => {
         const changes = {};
         for (const f of (s && s.fields) ?? []) {
@@ -1474,7 +1529,7 @@ window.__ModuleLoader__.load({
         if (f.locked) return h('span', { className: 'dsh-aisoc-mono dsh-aisoc-muted', style: { fontSize: 12 } }, f.secret ? (f.current ? '已配置' : '未配置') : JSON.stringify(f.current));
         if (f.type === 'boolean') {
           const on = draft[f.path] !== undefined ? draft[f.path] === true || draft[f.path] === 'true' : f.current === true;
-          return h('span', { className: 'dsh-aisoc-slider', 'data-on': on || undefined, onClick: () => setField(f.path, !on), role: 'switch', 'aria-checked': on });
+          return h('span', { className: 'dsh-aisoc-slider', 'data-on': on || undefined, ...switchProps(on, () => setField(f.path, !on)) });
         }
         if (f.enum) {
           return h('select', { value: display(f), onChange: (e) => setField(f.path, e.target.value), style: inputStyle },
@@ -1510,7 +1565,7 @@ window.__ModuleLoader__.load({
           draft[f.path] !== undefined && !f.locked ? h('span', { className: 'dsh-aisoc-badge', style: { color: BRAND, borderColor: `${BRAND}55`, background: `${BRAND}14`, flex: 'none' } }, '改') : null))));
 
       return h('div', null,
-        h(ErrorOrEmpty, { err: q.err, loading: q.loading, t, empty: false, guide: true }),
+        h(ErrorOrEmpty, { err: q.err, loading: q.loading, retry: q.load, t, empty: false, guide: true }),
         h(Card, { title: '设置（运行时覆盖层——宿主 patch.yml 仍是配置真源，此处覆盖存库且重启持久）', onRefresh: () => { setDraft({}); q.load(); } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 } },
             h('button', { type: 'button', className: 'dsh-aisoc-button', 'data-active': dirty || undefined, disabled: busy || !dirty, onClick: save }, busy ? '保存中…' : `保存修改${dirty ? `（${Object.keys(draft).length}）` : ''}`),
@@ -1537,21 +1592,22 @@ window.__ModuleLoader__.load({
     }
 
     const TAB_DEFS = [
-      { id: 'overview', key: 'tab.overview', Comp: OverviewTab, order: 100 },
-      { id: 'queue', key: 'tab.queue', Comp: QueueTab, order: 110 },
-      { id: 'alerts', key: 'tab.alerts', Comp: AlertsTab, order: 120 },
-      { id: 'cases', key: 'tab.cases', Comp: CasesTab, order: 130 },
-      { id: 'coverage', key: 'tab.coverage', Comp: CoverageTab, order: 140 },
-      { id: 'rules', key: 'tab.rules', Comp: RulesTab, order: 150 },
-      { id: 'playbooks', key: 'tab.playbooks', Comp: PlaybooksTab, order: 160 },
-      { id: 'intel', key: 'tab.intel', Comp: IntelTab, order: 170 },
-      { id: 'honeytokens', key: 'tab.honeytokens', Comp: HoneyTab, order: 175 },
-      { id: 'graph', key: 'tab.graph', Comp: EntityGraphTab, order: 180 },
-      { id: 'operations', key: 'tab.operations', Comp: OperationsTab, order: 190 },
-      { id: 'audit', key: 'tab.audit', Comp: AuditTab, order: 200 },
-      { id: 'compliance', key: 'tab.compliance', Comp: ComplianceTab, order: 210 },
-      { id: 'explore', key: 'tab.explore', Comp: ExploreTab, order: 220 },
-      { id: 'settings', key: 'tab.settings', Comp: SettingsTab, order: 230 },
+      // group 1 态势感知 / 2 检测工程 / 3 系统与运营——渲染时组间加分隔线，降低 15 个 Tab 平铺的认知负担
+      { id: 'overview', key: 'tab.overview', Comp: OverviewTab, order: 100, group: 1 },
+      { id: 'queue', key: 'tab.queue', Comp: QueueTab, order: 110, group: 1 },
+      { id: 'alerts', key: 'tab.alerts', Comp: AlertsTab, order: 120, group: 1 },
+      { id: 'cases', key: 'tab.cases', Comp: CasesTab, order: 130, group: 1 },
+      { id: 'coverage', key: 'tab.coverage', Comp: CoverageTab, order: 140, group: 2 },
+      { id: 'rules', key: 'tab.rules', Comp: RulesTab, order: 150, group: 2 },
+      { id: 'playbooks', key: 'tab.playbooks', Comp: PlaybooksTab, order: 160, group: 2 },
+      { id: 'intel', key: 'tab.intel', Comp: IntelTab, order: 170, group: 2 },
+      { id: 'honeytokens', key: 'tab.honeytokens', Comp: HoneyTab, order: 175, group: 2 },
+      { id: 'graph', key: 'tab.graph', Comp: EntityGraphTab, order: 180, group: 3 },
+      { id: 'operations', key: 'tab.operations', Comp: OperationsTab, order: 190, group: 3 },
+      { id: 'audit', key: 'tab.audit', Comp: AuditTab, order: 200, group: 3 },
+      { id: 'compliance', key: 'tab.compliance', Comp: ComplianceTab, order: 210, group: 3 },
+      { id: 'explore', key: 'tab.explore', Comp: ExploreTab, order: 220, group: 3 },
+      { id: 'settings', key: 'tab.settings', Comp: SettingsTab, order: 230, group: 3 },
     ];
 
     /** 主列页面：标题 + tab 导航 + 内容。
@@ -1563,6 +1619,12 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const api = props.api ?? { callApi, mutate, useEndpoint };
       const [tab, setTab] = useState('overview');
+      // 30s 心跳：所有相对时间（relTime）随重渲染自动保鲜，无需各页自建定时器
+      const [, setTimeTick] = useState(0);
+      useEffect(() => {
+        const id = setInterval(() => setTimeTick((x) => x + 1), 30000);
+        return () => clearInterval(id);
+      }, []);
       // 聚合内置 Tab + 外部注入 Tab（order 排序；外部 entry 形状兼容 meta 包裹/直接字段两种）
       const extraTabs = (() => {
         try {
@@ -1579,17 +1641,27 @@ window.__ModuleLoader__.load({
       const allTabs = [...TAB_DEFS, ...extraTabs].sort((a, b) => a.order - b.order);
       const def = allTabs.find((d) => d.id === tab) ?? allTabs[0];
       const TabBody = def.Comp;
-      const tabButtons = allTabs.map((d) => h('button', {
-        key: d.id, type: 'button', className: 'dsh-aisoc-tab',
-        'data-active': d.id === tab || undefined,
-        onClick: () => setTab(d.id),
-      }, d.external ? (d.key) : t(d.key)));
+      const tabButtons = [];
+      let prevGroup = null;
+      for (const d of allTabs) {
+        const g = d.group ?? 9;
+        if (prevGroup !== null && g !== prevGroup) {
+          tabButtons.push(h('span', { key: `sep${g}`, className: 'dsh-aisoc-tabsep', 'aria-hidden': 'true' }));
+        }
+        prevGroup = g;
+        tabButtons.push(h('button', {
+          key: d.id, type: 'button', className: 'dsh-aisoc-tab', role: 'tab',
+          'data-active': d.id === tab || undefined,
+          'aria-selected': d.id === tab ? 'true' : 'false',
+          onClick: () => setTab(d.id),
+        }, d.external ? (d.key) : t(d.key)));
+      }
       return h('section', { className: 'dsh-aisoc-page' },
         h('style', null, css),
         h('div', { className: 'dsh-aisoc-inner' },
           h('h1', { className: 'dsh-aisoc-title' }, `🛡 ${t('panel.title')}`),
           h('p', { className: 'dsh-aisoc-intro' }, t('panel.description')),
-          h('nav', { className: 'dsh-aisoc-tabs' }, tabButtons),
+          h('nav', { className: 'dsh-aisoc-tabs', role: 'tablist', 'aria-label': t('panel.title') }, tabButtons),
           h('main', { className: 'dsh-aisoc-main' },
             def.external
               ? h(() => {

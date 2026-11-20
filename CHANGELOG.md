@@ -4,6 +4,17 @@
 
 存储版本 `SCHEMA_VERSION` 独立单调递增（见 `lib/storage/schema.js`），每 bump 配自动迁移路径，不随 SemVer 走。
 
+## [Unreleased]
+
+### Added
+
+- **响应动作解除闭环**：新增恢复性动词 `unisolate_host`/`unblock_ip`/`reenable_account`/`release_file`（write 级，受 autonomy 开关/审批门管控）——与执行动词一一配对，审计链可证「执行 → 已解除」；`aisoc_execute_action` 描述同步
+- **面板自动刷新开关**：标题区「⟳ 自动刷新」toggle（30s 心跳驱动全部 useEndpoint 重载，选择 localStorage 记忆）；关闭时仅相对时间保鲜，不打 API；内置 Tab 与外部注入 Tab 零改造受益
+
+### Changed
+
+- **UI/UX 系统化优化**：可访问性（可点击行/开关键盘可达 + ARIA tablist + 图标按钮标签 + reduced-motion）/ 操作反馈（Toast 替代 alert + loading spinner + 错误重试按钮）/ 信息架构（15 Tab 三组分隔）/ 细节（相对时间保鲜、SQL Ctrl+Enter、设置保存结果自动消退）
+
 ## [0.2.2] - 2026-11-20
 
 ### Added

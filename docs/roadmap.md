@@ -42,7 +42,7 @@
 
 ## 4. 发布链尾巴
 
-- [ ] **npm publish**：登录未完成，当前仅 GitHub tgz 分发；**publish 前必须先 patch bump**（registry 版本 = git tag = Release 三方一致，见 release.md §4）
+- [ ] **npm publish**：tag/Release/tgz 已就绪（v0.2.1，2026-11-20）；**仅剩 registry 发布**——等你终端 npm login 后执行 npm publish（release.md §4 ③）
 - [x] **Node 20 engines 诚实化**（2026-11-20）：engines `>=20` → `>=22`（Node 20 已于 2026-04 EOL；test script glob 需 Node 21+，声明与真实要求一致）
 - [ ] GitHub Release 附件随下个 patch 版本同步（v0.2.1）
 

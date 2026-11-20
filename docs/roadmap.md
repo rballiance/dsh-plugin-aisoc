@@ -37,13 +37,13 @@
 - [x] **verify 结果缓存**（2026-11-17）：方案修正——db 层**不做**缓存（绕过 API 的篡改必须每次重放可见，宁可慢不可错），消费层落地：console.buildAudit / healthSnapshot 按 audit_log count 门控缓存，页面轮询免 O(n) 重放；显式验证工具保持全价
 - [x] **错误类型统一**（2026-11-17）：escalate.js 3 处裸 `Error` → `AisocError`（NOT_FOUND/BAD_REQUEST，404/500 语义区分）
 - [x] **装配表驱动**（2026-11-17）：adapter 17 个装配块 → `SERVICES` 元数据表（key/enabled/mount/after）循环装配——门控条件（config 开关 + 依赖 service 存在性）显式化，加新 service 只在表尾追加一项；hunt 双挂载（hunt/retention）、detect 种子规则/rules_dir 导入、intel KEV 调度、infra 自动初始化以 after 钩子保留；行为 100% 等价（76 测试全绿）
-- [ ] 小重复：note id 手写 4+ 处 → `newId('note')`；审计 action 字面量 10+ 处 → 常量表
-- [ ] 文档：architecture.md §14 端点计数 34=25+9 已漂移（实际 36=25+11）
+- [x] 小重复（2026-11-20）：note id 5 处 → `newId('note')`；审计 action 字面量 25 个调用点 → `lib/audit-actions.js` 常量表（18 唯一值单点登记——审计查询按字符串精确匹配，拼写漂移=漏查）
+- [x] 文档：architecture.md §14 端点计数修正（38 = 26 只读 + 12 写，2026-11-20 复核）
 
 ## 4. 发布链尾巴
 
 - [ ] **npm publish**：登录未完成，当前仅 GitHub tgz 分发；**publish 前必须先 patch bump**（registry 版本 = git tag = Release 三方一致，见 release.md §4）
-- [ ] **Node 20 本地测试体验**：engines 声明 `>=20`，但 test script glob 需 Node 21+（CI 已分支兜底）——要么 scripts 按版本分支，要么 engines 诚实改 `>=22`（Node 20 已于 2026-04 EOL，倾向后者）
+- [x] **Node 20 engines 诚实化**（2026-11-20）：engines `>=20` → `>=22`（Node 20 已于 2026-04 EOL；test script glob 需 Node 21+，声明与真实要求一致）
 - [ ] GitHub Release 附件随下个 patch 版本同步（v0.2.1）
 
 ## 5. 建议执行顺序

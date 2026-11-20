@@ -4,7 +4,7 @@
 
 存储版本 `SCHEMA_VERSION` 独立单调递增（见 `lib/storage/schema.js`），每 bump 配自动迁移路径，不随 SemVer 走。
 
-## [Unreleased]
+## [0.2.1] - 2026-11-20
 
 ### Added
 

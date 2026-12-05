@@ -1,0 +1,48 @@
+{
+  "packs": [
+    {
+      "id": "HNT-DATA-EXPORT-DRIFT",
+      "name": "数据导出漂移",
+      "hypothesis": "export/download 集中出现要么是正常备份窗口漂移，要么是外泄前置——按实体聚集度与时间窗判断。",
+      "template": "data-export-sweep",
+      "params": {},
+      "severity": "medium",
+      "category": "data-exfil",
+      "mitre": "T1567",
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-EGRESS-NEW-DOMAIN",
+      "name": "出站流量去向审查",
+      "hypothesis": "出站网络动作指向未知基础设施是 C2/外带的镜像信号——与本地 IOC 名单交叉。",
+      "template": "network-outbound",
+      "params": {},
+      "severity": "medium",
+      "category": "network",
+      "mitre": "T1071",
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-BACKUP-EXPORT-ABUSE",
+      "name": "备份出口滥用",
+      "hypothesis": "备份/快照导出被复用为数据外带通道——备份窗口外的一切导出都值得看。",
+      "template": "events-by-action",
+      "params": { "action": "backup.export" },
+      "severity": "high",
+      "category": "data-exfil",
+      "mitre": "T1005",
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-STORAGE-WRITE-PROBING",
+      "name": "存储写失败探测",
+      "hypothesis": "资源写失败集中是权限枚举（攻击者摸清可写边界）而非应用故障——按实体聚集判断。",
+      "template": "failed-resource-writes",
+      "params": {},
+      "severity": "medium",
+      "category": "cloud",
+      "mitre": "T1087",
+      "source": "builtin"
+    }
+  ]
+}

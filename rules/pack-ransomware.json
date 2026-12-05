@@ -1,0 +1,187 @@
+{
+  "pack": {
+    "name": "ransomware-core",
+    "description": "勒索软件核心检测集（v8 内容包）：勒索加密、卷影删除、备份破坏、反取证。插件 match schema 的可行子集——人工翻译自 AiSOC-23.6.0 detections/endpoint 家族，聚合阈值与原版可能不同（partial 翻译），ref 指向原版规则路径。",
+    "source": "AiSOC-23.6.0 detections/endpoint",
+    "family": "ransomware"
+  },
+  "rules": [
+    {
+      "id": "R-RANSOM-EXT-RENAME-BURST",
+      "name": "Ransomware file extension rename burst",
+      "description": "5 分钟内同实体 20 次文件重命名（勒索批量改扩展名）。ref: AiSOC-23.6.0 detections/endpoint/win-ransomware-ext-rename-burst.yaml",
+      "severity": "critical",
+      "tactic": "impact",
+      "technique": "T1486",
+      "match": { "action": "file.rename", "window": { "count": 20, "within_ms": 300000 } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/win-ransomware-ext-rename-burst.yaml"
+    },
+    {
+      "id": "R-RANSOM-SHADOW-COPY-DELETE",
+      "name": "Volume shadow copy deletion",
+      "description": "vssadmin/wmic 删除卷影副本（勒索前奏：销毁恢复路径）。ref: AiSOC-23.6.0 detections/endpoint/shadow-copy-deletion.yaml",
+      "severity": "critical",
+      "tactic": "impact",
+      "technique": "T1490",
+      "match": { "action": "process.create", "raw.process.commandline": { "in": ["vssadmin delete shadows", "wmic shadowcopy delete", "vssadmin.exe delete shadows /all"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/shadow-copy-deletion.yaml"
+    },
+    {
+      "id": "R-RANSOM-SHADOW-MASS-DELETE",
+      "name": "Mass shadow copy deletion (windowed)",
+      "description": "10 分钟内同实体 3 次卷影/快照删除（批量销毁恢复点）。ref: AiSOC-23.6.0 detections/endpoint/win-shadow-copy-mass-delete.yaml",
+      "severity": "critical",
+      "tactic": "impact",
+      "technique": "T1490",
+      "match": { "action": { "in": ["snapshot.delete", "shadow.copy.delete"] }, "window": { "count": 3, "within_ms": 600000 } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/win-shadow-copy-mass-delete.yaml"
+    },
+    {
+      "id": "R-RANSOM-BACKUP-SERVICE-STOP",
+      "name": "Backup service stopped",
+      "description": "停止备份/容灾服务（勒索准备：切断恢复手段）。ref: AiSOC-23.6.0 detections/endpoint 家族（备份破坏）",
+      "severity": "high",
+      "tactic": "impact",
+      "technique": "T1490",
+      "match": { "action": "service.stop", "resource": { "in": ["backup", "veeam", "shadow-copy", "windows-backup", "netbackup"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (backup tampering family)"
+    },
+    {
+      "id": "R-RANSOM-BULK-DELETE",
+      "name": "Bulk object storage delete",
+      "description": "对象存储批量删除（勒索式数据销毁）。ref: AiSOC-23.6.0 detections 家族行为信号镜像",
+      "severity": "critical",
+      "tactic": "impact",
+      "technique": "T1485",
+      "match": { "action": "storage.bulk.delete" },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/data-exfil (destructive family)"
+    },
+    {
+      "id": "R-RANSOM-LOG-CLEAR-BURST",
+      "name": "Log clearing burst (anti-forensics)",
+      "description": "10 分钟内同实体 3 次日志删除/清空（部署勒索前抹痕）。ref: AiSOC-23.6.0 detections/endpoint 家族（反取证）",
+      "severity": "high",
+      "tactic": "defense-evasion",
+      "technique": "T1070",
+      "match": { "action": { "in": ["log.delete", "audit.log.clear"] }, "window": { "count": 3, "within_ms": 600000 } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (log clearing family)"
+    },
+    {
+      "id": "R-RANSOM-AV-EXCLUSION",
+      "name": "Defender exclusion added",
+      "description": "添加杀软排除项（勒索载荷落地前致盲 EDR）。ref: AiSOC-23.6.0 detections/endpoint/amsi-bypass.yaml 同族（T1562.001）",
+      "severity": "high",
+      "tactic": "defense-evasion",
+      "technique": "T1562.001",
+      "match": { "action": { "in": ["av.exclusion.add", "av.config.change"] }, "outcome": "success" },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/amsi-bypass.yaml (T1562.001 family)"
+    },
+    {
+      "id": "R-RANSOM-KNOWN-BINARY",
+      "name": "Known ransomware binary executed",
+      "description": "进程创建命中已知勒索家族二进制名。ref: AiSOC-23.6.0 detections/endpoint 家族（勒索执行）",
+      "severity": "critical",
+      "tactic": "execution",
+      "technique": "T1059",
+      "match": { "action": "process.create", "raw.process.name": { "in": ["lockbit.exe", "blackcat.exe", "alphv.exe", "contipei.exe", "whirlpool.exe"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (ransomware execution family)"
+    },
+    {
+      "id": "R-RANSOM-SAFE-MODE",
+      "name": "Boot into safe mode (ransomware stage)",
+      "description": "系统切换安全模式启动（绕过安全软件的勒索准备步骤）。ref: AiSOC-23.6.0 detections/endpoint 家族",
+      "severity": "high",
+      "tactic": "defense-evasion",
+      "technique": "T1562.009",
+      "match": { "action": "os.config.change", "raw.boot.mode": { "in": ["safe-mode", "safe-mode-network", "safe-mode-command-prompt"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (safe mode family)"
+    },
+    {
+      "id": "R-RANSOM-SMB-SPREAD",
+      "name": "SMB share enumeration burst (lateral spread)",
+      "description": "5 分钟内同实体 15 次 SMB/远程共享访问（勒索横向蔓延）。ref: AiSOC-23.6.0 detections/endpoint 家族（横向）",
+      "severity": "high",
+      "tactic": "lateral-movement",
+      "technique": "T1021",
+      "match": { "action": { "in": ["remote.smb.access", "remote.share.mount"] }, "window": { "count": 15, "within_ms": 300000 } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (lateral spread family)"
+    },
+    {
+      "id": "R-RANSOM-RUN-KEY-PERSIST",
+      "name": "Run key persistence write",
+      "description": "注册表 Run 键写入（勒索/载荷持久化）。ref: AiSOC-23.6.0 detections/endpoint 家族（持久化）",
+      "severity": "medium",
+      "tactic": "persistence",
+      "technique": "T1547.001",
+      "match": { "action": "registry.write", "raw.registry.key": { "in": ["HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (run key persistence family)"
+    },
+    {
+      "id": "R-RANSOM-SCHED-TASK",
+      "name": "Scheduled task created by script host",
+      "description": "脚本宿主创建计划任务（勒索定时引爆/持久化常见路径）。ref: AiSOC-23.6.0 detections/endpoint 家族（计划任务持久化）",
+      "severity": "medium",
+      "tactic": "persistence",
+      "technique": "T1053",
+      "match": { "action": "task.create", "raw.process.parent": { "in": ["wscript.exe", "cscript.exe", "powershell.exe", "cmd.exe"] } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint (scheduled task family)"
+    },
+    {
+      "id": "R-RANSOM-NTDS-VSS-SEQ",
+      "name": "NTDS grab after shadow copy (ordered sequence)",
+      "description": "有序序列：卷影创建后同实体 10 分钟内读取 NTDS.dit（凭据投毒 + 勒索组合拳）。ref: AiSOC-23.6.0 detections/endpoint/win-vss-shadow-then-copy-ntds.yaml",
+      "severity": "critical",
+      "tactic": "credential-access",
+      "technique": "T1003.003",
+      "match": {
+        "sequence": {
+          "steps": [
+            { "field": "action", "value": { "in": ["shadow.copy.create", "snapshot.create"] } },
+            { "field": "raw.file.path", "value": "ntds.dit" }
+          ],
+          "within_ms": 600000,
+          "by": "raw.actor.id"
+        }
+      },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/win-vss-shadow-then-copy-ntds.yaml"
+    },
+    {
+      "id": "R-RANSOM-LINUX-MASS-RENAME",
+      "name": "Linux mass file rename with suspicious extension",
+      "description": "Linux 批量改扩展名为可疑后缀。ref: AiSOC-23.6.0 detections/endpoint/linux-mass-rename-suspicious-ext.yaml",
+      "severity": "critical",
+      "tactic": "impact",
+      "technique": "T1486",
+      "match": { "action": "file.rename", "raw.file.extension": { "in": [".locked", ".crypt", ".encrypted", ".rmallox", ".phobos"] }, "window": { "count": 10, "within_ms": 300000 } },
+      "author": "pack:ransomware-core",
+      "pack": "ransomware-core",
+      "ref": "AiSOC-23.6.0/detections/endpoint/linux-mass-rename-suspicious-ext.yaml"
+    }
+  ]
+}

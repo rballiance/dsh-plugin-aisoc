@@ -1,0 +1,206 @@
+{
+  "pack": {
+    "name": "cloud-exfiltration",
+    "description": "云上数据外泄检测集（v8 内容包）：批量拉取、公开放置、快照导出、邮件转发、外部共享。人工翻译自 AiSOC-23.6.0 detections/data-exfil + cloud 家族的可行子集，ref 指向原版规则路径。",
+    "source": "AiSOC-23.6.0 detections/data-exfil + cloud",
+    "family": "exfiltration"
+  },
+  "rules": [
+    {
+      "id": "R-EXFIL-DOWNLOAD-BURST",
+      "name": "Bulk download burst from object storage",
+      "description": "5 分钟内同实体 10 次存储对象下载（批量拉取）。ref: AiSOC-23.6.0 detections/data-exfil/archive-then-egress.yaml 同族",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1567",
+      "match": { "action": "storage.object.download", "window": { "count": 10, "within_ms": 300000 } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/archive-then-egress.yaml"
+    },
+    {
+      "id": "R-EXFIL-ARCHIVE-THEN-EGRESS",
+      "name": "Archive then egress (ordered sequence)",
+      "description": "有序序列：同实体 30 分钟内打包/压缩后外发上传（打包外带特征）。ref: AiSOC-23.6.0 detections/data-exfil/archive-then-egress.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1560",
+      "match": {
+        "sequence": {
+          "steps": [
+            { "field": "action", "value": { "in": ["file.archive", "file.compress"] } },
+            { "field": "action", "value": { "in": ["net.upload", "storage.object.upload"] } }
+          ],
+          "within_ms": 1800000
+        }
+      },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/archive-then-egress.yaml"
+    },
+    {
+      "id": "R-EXFIL-PUBLIC-ACL",
+      "name": "Storage ACL set to public",
+      "description": "存储桶/对象 ACL 置公（一键泄露）。ref: AiSOC-23.6.0 detections/cloud/aws-s3-block-public-access-disabled.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1530",
+      "match": { "action": { "in": ["storage.acl.update", "storage.policy.update"] }, "raw.visibility": { "in": ["public", "public-read", "unauthenticated"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/cloud/aws-s3-block-public-access-disabled.yaml"
+    },
+    {
+      "id": "R-EXFIL-SNAPSHOT-PUBLIC",
+      "name": "Snapshot exported or shared publicly",
+      "description": "快照导出/公开共享（整盘数据带走）。ref: AiSOC-23.6.0 detections/cloud/aws-ebs-snapshot-public.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1530",
+      "match": { "action": { "in": ["storage.snapshot.export", "storage.snapshot.share"] }, "outcome": "success" },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/cloud/aws-ebs-snapshot-public.yaml"
+    },
+    {
+      "id": "R-EXFIL-AMI-PUBLIC",
+      "name": "AMI shared publicly",
+      "description": "机器镜像公开共享（镜像内可能含密钥/数据）。ref: AiSOC-23.6.0 detections/cloud/aws-ami-shared-public.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1530",
+      "match": { "action": "image.share", "raw.visibility": { "in": ["public", "public-read"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/cloud/aws-ami-shared-public.yaml"
+    },
+    {
+      "id": "R-EXFIL-MAIL-FORWARD",
+      "name": "Mail forwarding rule created",
+      "description": "创建邮件转发规则（持久化邮件外泄）。ref: AiSOC-23.6.0 detections 家族行为信号镜像",
+      "severity": "high",
+      "tactic": "collection",
+      "technique": "T1114",
+      "match": { "action": { "in": ["mail.forward.add", "mail.forward.create", "mail.rule.forward"] }, "outcome": "success" },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil (mail forwarding family)"
+    },
+    {
+      "id": "R-EXFIL-EXTERNAL-SHARE",
+      "name": "External share link created",
+      "description": "对外共享链接创建（协作平台外带）。ref: AiSOC-23.6.0 detections/data-exfil/box-collaboration-invited.yaml 同族",
+      "severity": "medium",
+      "tactic": "exfiltration",
+      "technique": "T1567.002",
+      "match": { "action": { "in": ["file.share.create", "collab.invite.external"] }, "raw.visibility": { "in": ["external", "public", "anyone-with-link"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/box-collaboration-invited.yaml"
+    },
+    {
+      "id": "R-EXFIL-EXT-COLLAB-ABNORMAL-LOC",
+      "name": "External collaboration from abnormal location",
+      "description": "异常位置发起的外部协作者邀请。ref: AiSOC-23.6.0 detections/data-exfil/box-external-collab-abnormal-location.yaml",
+      "severity": "medium",
+      "tactic": "exfiltration",
+      "technique": "T1567.002",
+      "match": { "action": "collab.invite.external", "raw.anomaly": { "in": ["impossible_travel", "new_location", "new_asn"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/box-external-collab-abnormal-location.yaml"
+    },
+    {
+      "id": "R-EXFIL-USB-COPY",
+      "name": "Bulk copy to removable device",
+      "description": "向可移动介质批量拷贝（物理外带）。ref: AiSOC-23.6.0 detections/data-exfil 家族（ removable media）",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1052",
+      "match": { "action": { "in": ["device.copy", "usb.copy"] }, "raw.device.type": { "in": ["usb", "removable", "mass-storage"] }, "window": { "count": 5, "within_ms": 300000 } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil (removable media family)"
+    },
+    {
+      "id": "R-EXFIL-GITHUB-PII-PUSH",
+      "name": "PII pattern pushed to code repository",
+      "description": "代码推送命中 PII/敏感数据模式。ref: AiSOC-23.6.0 detections/data-exfil/github-pii-pattern-push.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1213",
+      "match": { "action": "repo.push", "raw.pattern": { "in": ["pii", "national-id", "credit-card", "bank-account", "health-record"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/github-pii-pattern-push.yaml"
+    },
+    {
+      "id": "R-EXFIL-UPLOAD-HUGE",
+      "name": "Large outbound upload",
+      "description": "单次外发上传超过 1GB。ref: AiSOC-23.6.0 detections 家族行为信号镜像（T1041）",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1041",
+      "match": { "action": "net.upload", "raw.bytes": { "gt": 1073741824 } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections (large egress family)"
+    },
+    {
+      "id": "R-EXFIL-BACKUP-EXPORT-ANOMALOUS",
+      "name": "Anomalous backup export",
+      "description": "异常位置的备份导出。ref: AiSOC-23.6.0 detections/data-exfil/backup-export-anomalous.yaml",
+      "severity": "high",
+      "tactic": "exfiltration",
+      "technique": "T1005",
+      "match": { "action": { "in": ["backup.export", "backup.download"] }, "raw.anomaly": { "in": ["new_asn", "new_location", "impossible_travel", "off-hours"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil/backup-export-anomalous.yaml"
+    },
+    {
+      "id": "R-EXFIL-CLOUDTRAIL-DISABLED",
+      "name": "Cloud audit logging disabled",
+      "description": "云审计日志停用（外泄前致盲审计）。ref: AiSOC-23.6.0 detections/cloud/aws-cloudtrail-disabled.yaml",
+      "severity": "high",
+      "tactic": "defense-evasion",
+      "technique": "T1562.008",
+      "match": { "action": { "in": ["audit.config.disable", "cloudtrail.stop", "logging.disable"] }, "outcome": "success" },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/cloud/aws-cloudtrail-disabled.yaml"
+    },
+    {
+      "id": "R-EXFIL-CROSS-ACCOUNT-ROLE",
+      "name": "Cross-account assume role to unusual target",
+      "description": "跨账号角色切换命中异常目标账号。ref: AiSOC-23.6.0 detections/cloud/aws-cross-account-assumerole.yaml",
+      "severity": "medium",
+      "tactic": "lateral-movement",
+      "technique": "T1078.004",
+      "match": { "action": "iam.role.assume", "raw.anomaly": { "in": ["new_account", "new_asn", "off-hours"] } },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/cloud/aws-cross-account-assumerole.yaml"
+    },
+    {
+      "id": "R-EXFIL-DOWNLOAD-UNSEEN-ASN",
+      "name": "Object download from unseen ASN (ordered sequence)",
+      "description": "有序序列：同实体首次出现新 ASN 后 1 小时内批量下载（新出口批量拉取）。ref: AiSOC-23.6.0 detections/data-exfil 家族（异常出口）",
+      "severity": "medium",
+      "tactic": "exfiltration",
+      "technique": "T1580",
+      "match": {
+        "sequence": {
+          "steps": [
+            { "field": "raw.anomaly", "value": "new_asn" },
+            { "field": "action", "value": "storage.object.download" }
+          ],
+          "within_ms": 3600000
+        }
+      },
+      "author": "pack:cloud-exfiltration",
+      "pack": "cloud-exfiltration",
+      "ref": "AiSOC-23.6.0/detections/data-exfil (anomalous egress family)"
+    }
+  ]
+}

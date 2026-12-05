@@ -106,10 +106,10 @@ export function apply(ctx, config) {
 | `aisoc.ingest` | services/ingest | db, logger, scheduler | `ingest(events, meta)`, `registerConnector(profile)` |
 | `aisoc.detect` | services/fusion（检测+overlay） | db, logger | `onRawEvent(ev)`（事件驱动）, `loadRules()`, `toggleRule()` |
 | `aisoc.corr` | fusion Correlator | db, logger | `onAlert(alert)` |
-| `aisoc.ueba` | services/ueba（精简） | db | `riskOf(entity)`, `graphOf(entity)` |
+| `aisoc.ueba` | services/ueba（v8 含行为基线） | db, scheduler | `riskOf(entity)`, `graphOf(entity)`, `baselineOf(entity)`, `anomaliesList()`, `ackAnomaly(id)`, `observeEvent/ sweep` |
 | `aisoc.ledger` | 008 迁移三表 | db, logger | `startRun/appendEvent/finishRun/getRun`（只追加） |
 | `aisoc.triage` | services/agents | db, ledger, logger, adapter(llm), scheduler | `onFusedAlert(alert)`, `investigate(alertId)` |
-| `aisoc.actions` | services/actions | db, logger, adapter | `execute(verb, ctx)`, `verify(actionId)` |
+| `aisoc.actions` | services/actions（v8 本地真实化） | db, logger, adapter | `execute(verb, ctx)`, `verify(actionId)`, `enforcedList()`, `release(kind, value, state)` |
 | `aisoc.playbook` | agents/playbook | db, actions, ledger, logger, scheduler | `onAlert(alert)`, `run(pbId, alertId)`, `approve(approvalId, by)` |
 | `aisoc.intel` | services/threatintel | db, logger, scheduler, detect | `onSchedule()`, `enrich(ioc)`, `retroSweep()` |
 | `aisoc.escalate` | services/escalations | db, logger, scheduler, adapter(notifier) | `onAlert(alert)`, `ack(alertId, by)`, `dueEscalations()` |
@@ -137,12 +137,14 @@ export function apply(ctx, config) {
 
 | 事件名 | 对应 AiSOC topic | 生产者 | 消费者 |
 |---|---|---|---|
-| `aisoc/event-raw` | `aisoc.raw_events` | ingest | detect、intel(retro 备查标记)、console(计数) |
+| `aisoc/event-raw` | `aisoc.raw_events` | ingest | detect（窗口/序列）、ueba（行为基线）、honeytokens、actions（enforced 反查）、console(计数) |
 | `aisoc/event-promotable` | （fusion 提升判定） | ingest | detect（vendor finding / severity≥high 才产告警） |
+| `aisoc/alert-detected` | （fusion 单告警） | detect、intel(retro)、ueba(v8 回流)、honeytokens、actions(R-ENF) | correlation、ueba（图+风险）、webhooks |
 | `aisoc/alert-fused` | `aisoc.alerts.fused` | correlation | triage、playbook、console、ueba |
-| `aisoc/triage-done` | （agents 输出） | triage | console、playbook（条件读 verdict） |
+| `aisoc/case-created` | （cases） | correlation | console |
+| `aisoc/triage-completed` | （agents 输出） | triage | console、playbook（条件读 verdict）。⚠️ 旧文档写 `triage-done`，以代码为准 |
 | `aisoc/approval-requested` | （081 审批） | playbook | console（待审批队列）、DSH 侧通知 |
-| `aisoc/approval-decided` | — | playbook | console、actions |
+| `aisoc/playbook-completed` | （剧本完成） | playbook | console |
 | `aisoc/action-executed` | （actions 结果） | actions | console、audit |
 | `aisoc/alert-escalated` | （escalations 升级） | escalate | console、adapter.notifier |
 | `aisoc/intel-updated` | `aisoc.threat_intel` | intel | intel 自身触发 retroSweep、console |
@@ -318,14 +320,18 @@ DoD 增补第 9 条：**引擎/Service 行为变更必须带 fixture 回放（�
 | 云原生采集器（S3+SQS / GCP Pub/Sub / Azure Event Hubs） | → 二期 | 依赖云凭证与长连接，backlog FEAT-1xx |
 | OCSF 归一化 + 活动投影五元组 + actor.kind | ✓ | normalizer + 投影常量单点定义 |
 | 事件目录（44 类型敏感度分级） | ◐ | `data/event-catalog.js`（精简子集），P2 随 ingest 落地 |
-| 检测引擎（单事件规则） | ✓ | detect（starter ≤200 条，YAML 子集，拒绝近似） |
-| 窗口引擎（count + sequence） | ✓ | detect（P4，window_state 持久化） |
+| 检测引擎（单事件规则） | ✓ | detect（8 starter + 44 内置包规则，v8 内容包溯源 pack/ref） |
+| 窗口引擎（count 聚合） | ✓ | detect（window_state 持久化，FEAT-115） |
+| 有序序列规则（A 后 B） | ✓ | detect（v8：sequence_state 游标 + advanceSequence 纯函数，dry-run 内存状态机模拟） |
 | 租户 overlay（禁用/下限/抑制必记原因） | ✓ | detect overlay |
 | 规则可执行回放门 / 棘轮 | ✓ | FEAT-107 CI 门 |
+| 检测内容包（curated 子集） | ✓ | v8：rules/pack-*.json（ransomware/credential/exfil 三包 44 条，ref 指向原版规则路径） |
 | 规则迁移（SPL/KQL/EQL → 本格式） | ✗ | aisoc-migrate 是独立大工程；插件只收 YAML 子集，Non-goal |
 | 关联（{entity}:{tactic}） | ✓ | corr |
 | 告警富化（fusion AlertEnricher 调 enrichment 服务） | ◐ | 融合时同步调 `intel.enrich`（本地库），无独立富化服务 |
-| UEBA（风险画像/同伴组） | ◐ | ueba：风险评分 + 邻接图；同伴组/内鬼指标二期 |
+| UEBA 行为基线（Welford/z-score/异常回流） | ✓ | v8：ueba_baselines/ueba_anomalies + 伪规则回流（opt-in `ueba.anomaly_alerts`） |
+| UEBA（同伴组/内鬼指标） | ◐ | 二期（v8 已落地行为基线与风险画像） |
+| 本地执行状态（enforced_state） | ✓ | v8：动词本地真实化 + 事件反查闭环（R-ENF-*） |
 | 事件湖（ClickHouse）+ Explore | ◐ | SQLite events 表 + `aisoc_search_events` 封闭过滤 |
 | DLQ / outbox / 重放 | ✓ | dlq 表 + `aisoc_replay_dlq` + 先落库后发事件 |
 
@@ -347,19 +353,22 @@ DoD 增补第 9 条：**引擎/Service 行为变更必须带 fixture 回放（�
 
 | AiSOC 能力 | 状态 | 插件落点 |
 |---|---|---|
-| Playbook 引擎（25 步骤） | ◐ | 12 步骤子集（condition/approve/notify/ticket×3/enrich/query/isolate/wait/parallel/loop） |
+| Playbook 引擎（27 步骤） | ◐ | v8：9 种（notify/enrich/ticket/approve/action/wait/condition/parallel/loop）——wait 持久定时暂停、condition 结构化无 eval、parallel 合流、loop 上限 50；嵌套内禁 approve |
+| 剧本内容库（64 pack 场景） | ◐ | starter 5 个（含 v8 控制流演示 PB-CRED-CONTAIN） |
 | 三开关默认关闭 + preview | ✓ | playbook |
 | 审批持久暂停 + 超时过期 | ✓ | FEAT-110（dispose/崩溃恢复同构） |
+| 动词本地真实化（enforced_state + 反查闭环） | ✓ | v8：disable_account/block_ip/revoke_sessions/force_mfa 真实生效；isolate/quarantine 保持 simulated 诚实标注 |
 | 幂等键（重试不重复生效） | ✓ | FEAT-111 |
 | 能力契约分级（受治理动词） | ✓ | actions.autonomy 三级 |
 | 动作结果回查验证 | ✓ | actions.verify |
 | 通知送达（Slack/Teams/web-push/邮件/签名 webhook） | ✓ | adapter.notifier 四级收口（host/webhook/smtp/inbox 落库兜底） |
 | 升级阶梯（ack-clock，无人认领升级） | ✓ | escalate Service + `aisoc_ack_alert`（P4） |
-| 狩猎（封闭模板 + 参数绑定） | ✓ | FEAT-116 |
-| 定时狩猎 | ✓ | hunt.schedules（P4） |
+| 狩猎（封闭模板 + 参数绑定） | ✓ | FEAT-116（20 模板） |
+| 狩猎假设包（假设 + 模板 + 定时） | ✓ | v8：hunts/*.json 12 包（对齐原版 68 条假设包语义） |
+| 定时狩猎 | ✓ | hunt.schedules + 假设包 schedule_ms（v8） |
 | 威胁情报（KEV/IOC 库/retro 扫描） | ✓ | intel |
 | 情报 feed（TAXII/MISP/STIX/CSV） | → 二期 | 配置位已留（intel.feeds），先支持 CSV/STIX 文件 |
-| 蜜标 honeytokens | → 二期 | backlog FEAT-1xx |
+| 蜜标 honeytokens | ✓ | v7 已落地（四类蜜罐 + first-touch 告警） |
 | 紫队攻击模拟校验 | → 二期 | backlog |
 | 案件（六态/SLA/时间线/备注） | ✓ | cases |
 | War room / 协同编辑 | ✗ | 单用户场景，Non-goal |

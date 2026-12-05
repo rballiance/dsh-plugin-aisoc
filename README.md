@@ -1,15 +1,15 @@
 # dsh-plugin-aisoc
 
 [![Release](https://img.shields.io/badge/release-v0.2.0-blue)](https://github.com/rballiance/dsh-plugin-aisoc/releases/tag/v0.2.0)
-[![Storage schema](https://img.shields.io/badge/SCHEMA_VERSION-5-orange)](docs/architecture.md)
+[![Storage schema](https://img.shields.io/badge/SCHEMA_VERSION-8-orange)](docs/architecture.md)
 
 **AiSOC —— 运行在 [dsh](https://www.codebuddy.ai) 插件框架上的 AI 安全运营中心（SOC）**：事件摄取 → 规则检测 → 关联聚簇 → AI 分诊 → 案件闭环 → 剧本响应，全部语义（不可变台账、哈希链审计、默认关闭的自治）内建于单个插件。
 
 ## 特性
 
-- **完整检测响应链路**：OCSF-lite 摄取（HTTP/定时连接器/Agent 工具/演示数据四入口）→ 规则检测（MITRE 映射 + window 聚合）→ 关联引擎聚簇 → AI 分诊（grounding 反幻觉）→ `needs_human` 自动立案 → 调查/剧本/工单 → 结案
-- **13 个页面 Tab**：总览 / 工作队列 / 告警 / 案件 / 覆盖率 / 检测目录 / Playbook / 情报 / 实体图 / 运营健康 / 审计 / 合规 / 数据探索（只读 SQL 湖查询）
-- **52 个 Agent 工具**：分诊、调查、富化、狩猎、剧本、CRUD、审计验证等——每个工具描述写明"何时用/何时不用"
+- **完整检测响应链路**：OCSF-lite 摄取（HTTP/定时连接器/Agent 工具/演示数据四入口）→ 规则检测（MITRE 映射 + window 聚合 + 有序序列，v8 内置内容包 44 条）→ 关联引擎聚簇 → AI 分诊（grounding 反幻觉 + UEBA 行为基线）→ `needs_human` 自动立案 → 调查/剧本/工单 → 结案
+- **15 个页面 Tab**：总览 / 工作队列 / 告警 / 案件 / 覆盖率 / 检测目录 / Playbook / 情报 / 实体图 / 运营健康 / 审计 / 合规 / 数据探索（只读 SQL 湖查询）
+- **65 个 Agent 工具**：分诊、调查、富化、狩猎、剧本、CRUD、审计验证等——每个工具描述写明"何时用/何时不用"
 - **页面操作按钮**：ACK/关闭/立案/结案/工单流转/规则启停/IOC 增删等单步状态流转，全部进审计链
 - **威胁情报**：CISA KEV 定时轮询、CSV 导入、IOC 富化、回溯狩猎（opt-in）、OpenSearch 加速（不可达自动回退进程内）
 - **外部基础设施（opt-in）**：ClickHouse 事件湖（只读 SQL 门）/ Neo4j 实体图 / OpenSearch，docker compose 一键编排，不可达不阻断主链路
@@ -112,9 +112,10 @@ ctx.aisoc.extend.bus.on('aisoc/alert-detected', handler)
 | [docs/architecture.md](docs/architecture.md) | 完整架构：Service 契约、总线事件、业务流程图（§14）、扩展点契约（§15） |
 | [docs/release.md](docs/release.md) | 标准发布方案：检查清单、发布步骤、升级/回滚 |
 | [docs/roadmap.md](docs/roadmap.md) | 待办清单：功能缺口、技术债、执行顺序 |
+| [docs/gap-analysis.md](docs/gap-analysis.md) | 与 AiSOC-23.6.0 的能力对照 / gap 分析（2026-11-21） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
 
 ## 版本
 
 - 发布版本遵循 SemVer（`CHANGELOG.md`）；存储 `SCHEMA_VERSION` 独立单调递增，每 bump 配自动迁移
-- 当前 **v0.2.0**（2026-11-16）：CRUD 矩阵补齐、案件闭环、审计链 seq 根因修复、三级扩展点
+- 当前 **v0.3.0**（2026-11-22，未发布至 npm）：v8 能力补齐——UEBA 行为基线 / 剧本控制流（wait/condition/parallel/loop）/ 动词本地真实化（enforced_state + 反查闭环）/ 有序序列规则 / 内置内容包 44 条 / 狩猎假设包 12 个。上一版 v0.2.2（2026-11-20）：蜜罐、IOC 富集 fan-out、覆盖漂移、FP 统计

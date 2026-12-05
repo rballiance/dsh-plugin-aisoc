@@ -49,14 +49,15 @@ test('工具全流程：演示数据 → 告警/事件簇/工单/备注/检索/�
     assert.equal(demo.data.benign_accepted, 2)
 
     const alerts = await t.aisoc_list_alerts.execute({ status: 'open' })
-    assert.equal(alerts.data.total, 6, '六个场景各一条告警（回放门在 replay.test.js 严格断言）')
+    // 6 场景各一条 + R-CRED-DUMP-LSASS（v8 内容包在 hacktool 场景上的重叠触发，tactic 不同独立成簇）
+    assert.equal(alerts.data.total, 7, '告警数与 replay.test.js 黄金集口径一致')
 
     const detail = await t.aisoc_get_alert_detail.execute({ id: alerts.data.items[0].id })
     assert.equal(detail.ok, true)
     assert.ok(detail.data.correlation_key)
 
     const incs = await t.aisoc_list_incidents.execute({})
-    assert.equal(incs.data.total, 6)
+    assert.equal(incs.data.total, 7)
 
     const ticket = await t.aisoc_create_ticket.execute({ title: '跟进', alert_id: alerts.data.items[0].id })
     assert.equal(ticket.data.status, 'open')

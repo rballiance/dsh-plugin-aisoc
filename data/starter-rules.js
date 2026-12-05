@@ -83,4 +83,23 @@ export const STARTER_RULES = [
     match: { action: 'auth.login', outcome: 'failure', window: { count: 5, within_ms: 300000 } },
     author: 'starter',
   },
+  {
+    // 有序序列规则（v8）：A 后 B（对齐原版 3 条 temporal_ordered 语义）——同实体 within_ms 内按序出现
+    id: 'R-IAM-SUSPICIOUS-ESCALATION',
+    name: 'Privilege escalation right after sign-in (ordered sequence)',
+    description: '同一实体登录成功后 10 分钟内授予高敏角色（有序序列：auth.login → iam.role.grant）',
+    severity: 'high',
+    tactic: 'privilege-escalation',
+    technique: 'T1078.004',
+    match: {
+      sequence: {
+        steps: [
+          { field: 'action', value: 'auth.login' },
+          { field: 'action', value: 'iam.role.grant' },
+        ],
+        within_ms: 600000,
+      },
+    },
+    author: 'starter',
+  },
 ]

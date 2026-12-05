@@ -34,7 +34,9 @@ test('apply：合法配置装配 db 并挂 ctx.aisoc；dispose 关闭', async ()
 
     // dispose 经 ctx.on('dispose') 注册；手动触发验证全停
     aisoc.db.insert('alerts', { id: 'a1', title: 'x' })
-    assert.equal(aisoc.scheduler.size(), 4) // KEV 轮询 + playbook 审批时钟 + escalate 认领时钟 + retention 清扫（默认启用）
+    // KEV 轮询 + playbook 审批时钟 + escalate 认领时钟 + retention 清扫 + UEBA 基线清扫（v8）
+    // + 2 个带定时的假设包（HNT-LOGIN-CADENCE-DRIFT / HNT-SVC-ACCOUNT-DRIFT，v8）
+    assert.equal(aisoc.scheduler.size(), 7)
     for (const fn of ctx.handlers.dispose ?? []) fn()
     assert.equal(aisoc.db.driver.closed, true, 'dispose 后存储已关闭')
   } finally {

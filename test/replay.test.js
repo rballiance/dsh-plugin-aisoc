@@ -19,6 +19,10 @@ function rmSafe(dir) {
 
 /** 黄金集：规则 id → 必须触发它的事件 fixture 数（与 SCENARIOS 一一对应） */
 const GOLDEN = Object.fromEntries(Object.values(SCENARIOS).map((s) => [s.rule, 1]))
+// v8 内容包（默认装载）与 demo 场景的重叠触发：同一事件命中多条规则是正常语义，显式登记防漂移
+Object.assign(GOLDEN, {
+  'R-CRED-DUMP-LSASS': 1, // hacktool 场景事件同样命中凭据包 R-CRED-DUMP-LSASS（mimikatz.exe）
+})
 
 test('回放门：黄金集精确匹配 + 良性零告警', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'aisoc-gate-'))
@@ -49,9 +53,10 @@ test('回放门：黄金集精确匹配 + 良性零告警', async () => {
     assert.deepEqual(fired, GOLDEN)
 
     // 覆盖断言：starter 规则集中每条规则都被黄金集覆盖（防止加了规则忘了配 fixture）。
-    // 窗口规则例外：需同实体多事件流式触发（count/within 语义），单事件回放门不适用——由 p4.test.js 专项覆盖。
-    const uncovered = STARTER_RULES.filter((r) => !(r.id in GOLDEN) && !r.match?.window)
-    assert.deepEqual(uncovered.map((r) => r.id), [], '每条非窗口 starter 规则必须有回放 fixture')
+    // 聚合规则例外：窗口（count/within）与有序序列（A 后 B）需同实体多事件流式触发，
+    // 单事件回放门不适用——窗口由 p4.test.js、序列由 sequence.test.js 专项覆盖。
+    const uncovered = STARTER_RULES.filter((r) => !(r.id in GOLDEN) && !r.match?.window && !r.match?.sequence)
+    assert.deepEqual(uncovered.map((r) => r.id), [], '每条非聚合 starter 规则必须有回放 fixture')
   } finally {
     rmSafe(dir)
   }

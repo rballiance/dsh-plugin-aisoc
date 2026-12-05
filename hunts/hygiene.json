@@ -1,0 +1,49 @@
+{
+  "packs": [
+    {
+      "id": "HNT-LOG-CLEAR-BLINDSPOT",
+      "name": "日志致盲窗口",
+      "hypothesis": "日志清空/删除是反取证：攻击者在抹掉的不是噪音，是自己——清空前后 1 小时的动作序列才是重点。",
+      "template": "audit-log-clear",
+      "params": {},
+      "severity": "high",
+      "category": "defense-evasion",
+      "mitre": "T1070",
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-SVC-ACCOUNT-DRIFT",
+      "name": "服务账号行为漂移",
+      "hypothesis": "服务账号出现交互式/人类节奏的活动是凭据被盗或账号复用失控——服务账号不该有人类行为模式。",
+      "template": "service-account-activity",
+      "params": {},
+      "severity": "medium",
+      "category": "identity",
+      "mitre": "T1078.002",
+      "schedule_ms": 43200000,
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-ADMIN-SWEEP-REVIEW",
+      "name": "管理面批量操作审查",
+      "hypothesis": "管理/角色操作集中要么是变更窗口，要么是权限滥用——与变更工单时间轴对照。",
+      "template": "admin-action-sweep",
+      "params": {},
+      "severity": "low",
+      "category": "privilege-escalation",
+      "mitre": "T1098",
+      "source": "builtin"
+    },
+    {
+      "id": "HNT-SYNTHETIC-LEAK",
+      "name": "合成数据泄漏",
+      "hypothesis": "演示/合成数据出现在生产视图说明数据卫生失败——诚实标注的前提是标注不泄漏。",
+      "template": "synthetic-events",
+      "params": {},
+      "severity": "informational",
+      "category": "application",
+      "mitre": null,
+      "source": "builtin"
+    }
+  ]
+}

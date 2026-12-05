@@ -6,13 +6,25 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-22
+
+> v8 能力补齐：对齐 `docs/gap-analysis.md`（2026-11-21 全库盘点）的 P0+P1 全部引擎内缺口。
+> SCHEMA_VERSION 7→8（四张新表 + detection_rules.pack/ref 列；双驱动 open 自动补结构，零迁移代码）。测试 103 → 129（+26）。
+
 ### Fixed
 
 - **检测目录页空白（用户报告）**：RulesTab 试运行结果块为无条件 const 求值，`dr=null`（未跑过试运行）时 `dr.scanned` 抛 TypeError 崩掉整页——改为条件求值（守卫内调用）；同时 Panel 新增 TabBoundary（ErrorBoundary），任何 Tab 崩溃显示具体错误 + 重试而非空白
 - **UI 冒烟假阴性**：stub 的 `inject` 被调用两次（main + sidebar），第二次用 PanelIcon 覆盖了 PanelComp——冒烟从未真正渲染过 AisocPanel；限定只捕获 main slot 并断言组件名
+- **AISOC_CONFLICT 错误码登记**：console/registry 已在用该码但未入 ERROR_CODES 表，运行时静默降级成 AISOC_SERVER_ERROR——补登记（409 语义）
 
 ### Added
 
+- **UEBA 行为基线**（gap P0）：Welford 在线统计按实体两特征（hourly_event_count 小时桶翻转喂入 / auth_failure_rate 滚动窗口失败率）+ z-score 异常（对**更新前**基线评分——异常=偏离已建立的常态而非稀释后的自身；n<8 不下结论「缺基线≠0 分」；零方差突变顶格不产生 Infinity）→ `ueba_anomalies`（按 实体|特征|日 去重，已确认不复活）；**异常回流管线**：opt-in `ueba.anomaly_alerts`（语义同 intel retro 双开关）经伪规则 `R-UEBA-EVENT-BURST`/`R-UEBA-AUTH-FAILURE-SPIKE` 直插告警（dedup 实体|日）；ack 进审计哈希链。Agent 工具 `aisoc_get_ueba_baseline`/`aisoc_list_ueba_anomalies`/`aisoc_ack_ueba_anomaly` + console 端点 `ueba`/`ueba_ack`
+- **有序序列规则**（gap §4.1）：`match.sequence` 声明（steps≥2 每步 {field,value} 走封闭条件 + within_ms + by 实体键）——A 后 B 有序语义，`sequence_state` 游标持久化（重启不丢，超窗重置，完成即清零）；`advanceSequence` 纯函数线上/dry-run 共用（dry-run 状态机内存模拟，note 诚实标注）；无进展的 raw 事件不建垃圾状态行；starter 规则 `R-IAM-SUSPICIOUS-ESCALATION`（登录后 10 分钟内授予高敏角色）
+- **剧本控制流步骤**（gap P0）：5→9 种——`wait`（持久定时暂停 `waiting_timer`，与审批共用 60s 时钟到点唤醒续跑，崩溃/重载可恢复）/ `condition`（结构化比较 7 封闭算子 eq/ne/contains/gt/gte/lt/le，**无 eval**；on_false: skip_next|stop）/ `parallel`（子步骤并发合流，结果记 context.parallel）/ `loop`（items 迭代绑定 item_key，上限 50 拒绝近似截断，迭代变量用后还原）；模板支持点路径 `{{raw.actor.id}}`；嵌套（parallel/loop 子步骤）内**禁止 approve**（部署期拒绝，审批必须顶层可恢复），子步骤 action 可回退引用最近顶层批准；starter `PB-CRED-CONTAIN`（condition→本地真实动作→parallel→wait 控制流演示）
+- **动词本地真实化**（gap P0）：新增 `enforced_state` 表——`disable_account`/`reenable_account`/`block_ip`/`unblock_ip`/`revoke_sessions`/`force_mfa` 在插件域内**真实生效**（verification 标 `{simulated:false, local:true}`，vendor=local）：订阅事件流反查执行状态——被封锁 IP 通信 → `R-ENF-BLOCKED-IP`、被禁账号/已下线会话活动 → `R-ENF-DISABLED-ACCOUNT-USED`（本地检测闭环，dedup 实体|日）；会话类动词带 TTL 自动失效（revoke 1h / mfa 24h，可配）；`isolate_host`/`quarantine_file` 等无本地作用对象的保持 simulated 诚实标注（vendor=builtin:simulated）；手动解除进审计（`enforce.release`）。端点 `enforced`/`enforced_release` + 工具 `aisoc_list_enforced`/`aisoc_release_enforced`
+- **检测内容包**（gap P1）：`rules/` 三包 **44 条**规则（ransomware-core 14 / credential-access 15 / cloud-exfiltration 15）——人工翻译自 AiSOC-23.6.0 detections 家族的可行子集（含 3 条序列规则），`pack`/`ref` 溯源入库（ref 指向原版规则路径），幂等 upsert 保留 overlay；`detect.builtin_packs` 开关（默认开）+ 装载审计（`rules.pack_load`）；detection_rules 表加 pack/ref 列（schema v8）
+- **狩猎假设包**（gap §4.1）：`hunts/` **12 个** JSON 包（假设 + 封闭模板 + 参数 + MITRE + 可选定时 schedule_ms）——文件即真相、启动幂等装载（用户目录同 id 覆盖内置）、坏文件跳过不阻塞启动；`runHuntPack`/`listHuntPacks` + 端点 `hunt_packs`/`hunt_pack_run` + 工具 `aisoc_list_hunt_packs`/`aisoc_run_hunt_pack`，按包执行留痕 `pack:<id>`
 - **AI 分诊审计留痕**：判决/调查完成写进防篡改审计链（`triage.execute` / `triage.investigate`——verdict/置信度/判决路径/触发方式/报告全文 + 台账 run 指针，预算超限路径同样留痕）；台账 `llm-call`/`conclude` 步骤的 input 补全为**完整 prompt 输入**（证据 + 案例记忆）——AI「当时看到什么、答了什么」可复现。审计页可查、哈希链可验
 - **分诊案例记忆**（FEAT-126）：`similarVerdicts` 轻量匹配（同规则 +2 / 同实体 +1 加权排序，不上 embedding）——同规则/同实体历史判决分布注入 triage 与 investigate 的 LLM payload（紧凑形态省 token），分诊一致性从事后 FP 统计真正反馈到事前判决；历史是参考不是结论，判决仍走 grounding 门。Agent 工具 `aisoc_similar_verdicts`（查询 + NOT_FOUND）
 - **规则试运行 dry-run**（FEAT-125）：草稿规则对近 N 小时事件流回放（1h–720h 窗口），报告扫描/条件命中/预计新告警（按线上去重语义合并）+ 命中样本 + 来源分布——不落告警、不写 window_state、不进规则库；窗口规则内存模拟聚合语义；试运行进审计（`rule.dry_run`）。Agent 工具 `aisoc_dry_run_rule` + 面板规则页「试运行」卡（Ctrl+Enter 执行、预计告警 ≥20/≥100 分级噪声提示）
@@ -22,6 +34,8 @@
 ### Changed
 
 - **UI/UX 系统化优化**：可访问性（可点击行/开关键盘可达 + ARIA tablist + 图标按钮标签 + reduced-motion）/ 操作反馈（Toast 替代 alert + loading spinner + 错误重试按钮）/ 信息架构（15 Tab 三组分隔）/ 细节（相对时间保鲜、SQL Ctrl+Enter、设置保存结果自动消退）
+- **能力面计数**：Agent 工具 58 → **65**；console 端点 42 → **48**（写端点 15 → 18）；剧本步骤类型 5 → **9**；检测规则 8 → **52**（8 starter + 44 内置包）；狩猎假设包 0 → **12**
+- **文档同步**：architecture.md（§2.2 服务接口/§3 事件契约修正 triage-done→triage-completed 并补 3 个实际事件/§12.1/§12.3 能力对照）、gap-analysis.md §4.8 六项新发现五项收口、roadmap §6.4 节奏更新
 
 ## [0.2.2] - 2026-11-20
 
